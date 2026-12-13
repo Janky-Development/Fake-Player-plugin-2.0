@@ -7,7 +7,7 @@ import java.util.UUID
 plugins {
     id("java")
     id("com.gradleup.shadow") version "9.4.1"
-    id("io.papermc.paperweight.userdev") version "2.0.0-beta.21"
+    id("io.papermc.paperweight.userdev") version "2.0.0-beta.23"
     id("xyz.jpenilla.run-paper") version "3.0.2"
     id("com.diffplug.spotless") version "7.0.3"
 }
@@ -38,7 +38,7 @@ repositories {
 }
 
 dependencies {
-    paperweight.paperDevBundle("26.3.build.227-stable")
+    paperweight.paperDevBundle("26.4.build.67-alpha")
 
     implementation("dev.faststats.metrics:bukkit:0.22.0")
 
@@ -103,12 +103,12 @@ tasks.shadowJar {
 }
 
 tasks.runServer {
-    minecraftVersion("1.21.11")
+    minecraftVersion("26.4")
     jvmArgs("-Xms1G", "-Xmx4G")
 }
 
 runPaper.folia.registerTask {
-    minecraftVersion("1.21.11")
+    minecraftVersion("26.4")
     jvmArgs("-Xms1G", "-Xmx4G")
 }
 
