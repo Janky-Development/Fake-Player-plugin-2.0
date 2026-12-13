@@ -187,7 +187,10 @@ public class NavTerrain {
                 || block == Blocks.MAGMA_BLOCK
                 || block == Blocks.COBWEB
                 || block == Blocks.POWDER_SNOW
-                || block == Blocks.POINTED_DRIPSTONE;
+                || block == Blocks.POINTED_DRIPSTONE
+                || block == SULFUR_SPIKE
+                || block == ICICLE
+                || block == BRITTLE_ICE;
 
         boolean slow = block == Blocks.SOUL_SAND || block == Blocks.HONEY_BLOCK;
 
@@ -203,6 +206,21 @@ public class NavTerrain {
             }
         }
         return new Cell(solid, top, water, lava, harmful, climbable, openable, breakable, slow, breakTicks);
+    }
+
+    // Hazards from newer versions, looked up by name so older servers (where the Blocks field does
+    // not exist) get null instead of a NoSuchFieldError. Sulfur spikes (26.3) and icicles (26.4)
+    // hurt like pointed dripstone; brittle ice (26.4) cracks and breaks under anything standing on it.
+    private static final Block SULFUR_SPIKE = optionalBlock("SULFUR_SPIKE");
+    private static final Block ICICLE = optionalBlock("ICICLE");
+    private static final Block BRITTLE_ICE = optionalBlock("BRITTLE_ICE");
+
+    private static Block optionalBlock(String name) {
+        try {
+            return Blocks.class.getField(name).get(null) instanceof Block b ? b : null;
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return null;
+        }
     }
 
     /** Blocks never mined for path clearance regardless of tool/hardness. */

@@ -136,6 +136,8 @@ public final class BotSettingGui implements Listener {
         list.add(new MobDisplay(EntityType.ENDERMITE, Material.ENDER_EYE, "ᴇɴᴅᴇʀᴍɪᴛᴇ", "ʜᴏꜱᴛɪʟᴇ"));
         list.add(new MobDisplay(EntityType.BREEZE, Material.WIND_CHARGE, "ʙʀᴇᴇᴢᴇ", "ʜᴏꜱᴛɪʟᴇ"));
         list.add(new MobDisplay(EntityType.BOGGED, Material.POISONOUS_POTATO, "ʙᴏɢɢᴇᴅ", "ʜᴏꜱᴛɪʟᴇ"));
+        // 26.4+ only: resolved by name so older servers skip it instead of failing to load the class.
+        addOptionalMob(list, "FROSTBITE", "ICE_BALL", Material.PACKED_ICE, "ꜰʀᴏꜱᴛʙɪᴛᴇ", "ʜᴏꜱᴛɪʟᴇ");
 
         list.add(new MobDisplay(EntityType.ZOMBIFIED_PIGLIN, Material.GOLD_NUGGET, "ᴢᴏᴍʙɪꜰɪᴇᴅ ᴘɪɢʟɪɴ", "ɴᴇᴜᴛʀᴀʟ"));
         list.add(new MobDisplay(EntityType.PIGLIN, Material.GOLD_INGOT, "ᴘɪɢʟɪɴ", "ɴᴇᴜᴛʀᴀʟ"));
@@ -2611,6 +2613,24 @@ public final class BotSettingGui implements Listener {
     }
 
     private record MobDisplay(EntityType type, Material material, String displayName, String category) {}
+
+    /** Adds a mob that only exists on newer Minecraft versions; a no-op where its type is missing. */
+    private static void addOptionalMob(
+            List<MobDisplay> list,
+            String typeName,
+            String iconName,
+            Material fallbackIcon,
+            String displayName,
+            String category) {
+        EntityType type;
+        try {
+            type = EntityType.valueOf(typeName);
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        Material icon = Material.matchMaterial(iconName);
+        list.add(new MobDisplay(type, icon != null ? icon : fallbackIcon, displayName, category));
+    }
 
     private record BotCategory(
             String label, Material activeMat, Material inactiveMat, Material separatorGlass, List<BotEntry> entries) {}

@@ -47,9 +47,11 @@ as `[Bot] - name` if an admin enables it), are never counted as players, always 
 
 ---
 
-## Latest Version: v2.1.8
+## Latest Version: v2.1.9
 
 **Highlights:**
+- ❄️ **Minecraft 26.4 support** - `26.1.x`–`26.4.x` are accepted; bots steer clear of icicles and
+  brittle ice, and the Frostbite can be picked as a PVE target
 - 🖱️ **Client-authentic actions** - left/right-click are a port of the 26.3 client's own click logic: real
   crosshair pick, attack-charge gating, the dig state machine, main/off-hand use order
 - 🗡️ **`/fpp attack`** - one-line guard / hunter setup with real client attacks, best-weapon pick and

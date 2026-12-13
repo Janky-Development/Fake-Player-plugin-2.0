@@ -26,7 +26,7 @@ tasks.compileJava {
 }
 
 group = "me.bill.fpp"
-version = "2.1.8"
+version = "2.1.9"
 
 repositories {
     mavenCentral()
@@ -108,7 +108,8 @@ tasks.runServer {
 }
 
 runPaper.folia.registerTask {
-    minecraftVersion("26.4")
+    // Folia has no 26.4 build yet; move this up once one is published.
+    minecraftVersion("26.3")
     jvmArgs("-Xms1G", "-Xmx4G")
 }
 

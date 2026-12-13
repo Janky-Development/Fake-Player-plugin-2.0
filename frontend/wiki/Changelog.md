@@ -4,11 +4,24 @@
 
 Paper 26.4 support.
 
+The 26.4 version port was contributed by [@rrvk](https://github.com/rrvk) in
+[#6](https://github.com/Janky-Development/Fake-Player-plugin-2.0/pull/6). Thanks!
+
+### Added
+- **26.4 pathfinding hazards** - bots no longer path through icicles, which hurt like pointed
+  dripstone, or onto brittle ice, which breaks under anything standing on it. Sulfur spikes (26.3)
+  were missing from the same list and are now avoided too.
+- **Frostbite in the PVE mob picker** - the new zombie variant can be picked in the bot settings
+  mob list. Default PVE already fought it, since it counts as a hostile mob.
+- The new blocks and mob are looked up by name, so 26.3 and 1.21.x servers skip them instead of
+  failing to load.
+
 ### Changed
 - **Build target** - compiled against Paper `26.4.build.67-alpha` (Paperweight `2.0.0-beta.23`).
 - **Version support** - `CompatibilityChecker.isSupportedVersion` now accepts `26.4.x`. The
   unsupported-version warning and wiki version ranges now read `up to 1.21.11, and 26.1.x–26.4.x`.
-- **Run tasks** - `runServer` and `runPaper.folia` now use Minecraft `26.4`.
+- **Run tasks** - `runServer` now uses Minecraft `26.4`. `runPaper.folia` uses `26.3` until Folia
+  publishes a 26.4 build.
 
 ---
 
