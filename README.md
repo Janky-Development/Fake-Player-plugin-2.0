@@ -181,7 +181,7 @@ Everything runs off one root command: **`/fpp`** (aliases `/fakeplayer`, `/fp`).
 
 | | |
 |---|---|
-| **Server** | Paper or Purpur 1.21+ (up to 1.21.11 and the 26.1.x to 26.3.x releases), or Folia. Not Spigot or CraftBukkit |
+| **Server** | Paper or Purpur 1.21+ (up to 1.21.11 and the 26.1.x to 26.4.x releases), or Folia. Not Spigot or CraftBukkit |
 | **Java** | 21 or newer |
 | **Optional** | Vault / Vault2.0 / ExcellentEconomy (rentals), LuckPerms, PlaceholderAPI, ViaVersion, Spark |
 

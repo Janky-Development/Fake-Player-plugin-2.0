@@ -4,7 +4,7 @@ FPP spawns server-side bot entities that behave like players - useful for **AFK 
 
 ## Requirements
 
-- **Server:** Paper/Purpur 1.21+ (up to `1.21.11` and the year-based `26.1.x`–`26.3.x` releases) or Folia
+- **Server:** Paper/Purpur 1.21+ (up to `1.21.11` and the year-based `26.1.x`–`26.4.x` releases) or Folia
 - **Java:** JDK 21+
 - **RAM:** 2GB+ recommended for optimal performance
 - **Optional soft-depends:** PlaceholderAPI (placeholders), WorldEdit (selection helpers), Spark (`/fpp perf`)
@@ -46,7 +46,7 @@ Requires JDK 21+ and the Gradle wrapper.
 - The runnable plugin task is `shadowJar`; plain `jar` is not the final server plugin.
 - Every build gets a fresh **build ID** (`D<yyMMdd>-<HHmmss UTC>-<hex>`), stamped into the jar as `fpp-build.properties`. It is shown in the startup/shutdown banners, the credit head in every menu, `%fpp_build%`, performance reports and backups, so you can always tell two jars with the same version apart.
 
-The build depends on the **paperweight** Paper dev bundle (`26.1.2.build.65-stable`). Gradle downloads this automatically via the Paperweight plugin.
+The build depends on the **paperweight** Paper dev bundle (`26.4.build.67-alpha`). Gradle downloads this automatically via the Paperweight plugin.
 
 ## First Steps
 

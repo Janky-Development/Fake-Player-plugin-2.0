@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.1.9 (Beta)
+
+Paper 26.4 support.
+
+### Changed
+- **Build target** - compiled against Paper `26.4.build.67-alpha` (Paperweight `2.0.0-beta.23`).
+- **Version support** - `CompatibilityChecker.isSupportedVersion` now accepts `26.4.x`. The
+  unsupported-version warning and wiki version ranges now read `up to 1.21.11, and 26.1.x–26.4.x`.
+- **Run tasks** - `runServer` and `runPaper.folia` now use Minecraft `26.4`.
+
+---
+
 ## v2.1.8 (Beta)
 
 Paper 1.21.11 crash fix - 2.1.7 broke older servers.
