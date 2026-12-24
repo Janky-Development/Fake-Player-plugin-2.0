@@ -59,6 +59,7 @@ import me.bill.fakePlayerPlugin.lang.Lang;
 import me.bill.fakePlayerPlugin.listener.BotAdvancementBlocker;
 import me.bill.fakePlayerPlugin.listener.BotCollisionListener;
 import me.bill.fakePlayerPlugin.listener.BotLoginOverrideListener;
+import me.bill.fakePlayerPlugin.listener.BotMoveWarningListener;
 import me.bill.fakePlayerPlugin.listener.BotXpPickupListener;
 import me.bill.fakePlayerPlugin.listener.FakePlayerEntityListener;
 import me.bill.fakePlayerPlugin.listener.FakePlayerKickListener;
@@ -397,6 +398,7 @@ public final class FakePlayerPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new BotCollisionListener(this, fakePlayerManager), this);
 
         getServer().getPluginManager().registerEvents(new FakePlayerKickListener(fakePlayerManager), this);
+        getServer().getPluginManager().registerEvents(new BotMoveWarningListener(fakePlayerManager), this);
         getServer().getPluginManager().registerEvents(new ServerListPingListener(fakePlayerManager), this);
         getServer().getPluginManager().registerEvents(new BotAdvancementBlocker(fakePlayerManager), this);
 
