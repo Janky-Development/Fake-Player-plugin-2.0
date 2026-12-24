@@ -293,8 +293,6 @@ public final class PveController {
         if (living instanceof Player) return false; // PVE only - players and bots are never targets
         if (manager.getByUuid(living.getUniqueId()) != null) return false;
         if (living.isInvulnerable()) return false;
-        if (living.getType() == org.bukkit.entity.EntityType.ARMOR_STAND) return false;
-
         Set<String> wanted = fp.getPveMobTypes();
         boolean any = wanted.contains(ANY_MOB);
         boolean explicit = !wanted.isEmpty() && !any;
@@ -307,7 +305,7 @@ public final class PveController {
                 return false;
             }
         }
-        return any || living instanceof Enemy;
+        return (any && living.getType() != org.bukkit.entity.EntityType.ARMOR_STAND) || living instanceof Enemy;
     }
 
     // ── Attacking (the client's own click) ──────────────────────────────────

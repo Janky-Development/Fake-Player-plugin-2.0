@@ -250,7 +250,7 @@ public final class AttackCommand implements FppCommand {
     private static boolean isMobType(String name) {
         try {
             EntityType type = EntityType.valueOf(name);
-            return type.isAlive() && type != EntityType.PLAYER && type != EntityType.ARMOR_STAND;
+            return type.isAlive() && type != EntityType.PLAYER;
         } catch (IllegalArgumentException e) {
             return false;
         }
@@ -358,7 +358,7 @@ public final class AttackCommand implements FppCommand {
                     tail = prefix.substring(comma + 1);
                 }
                 for (EntityType t : EntityType.values()) {
-                    if (!t.isAlive() || t == EntityType.PLAYER || t == EntityType.ARMOR_STAND) continue;
+                    if (!t.isAlive() || t == EntityType.PLAYER) continue;
                     String n = t.name().toLowerCase(Locale.ROOT);
                     if (n.startsWith(tail)) out.add(head + n);
                     if (out.size() >= 40) break;
