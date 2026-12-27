@@ -136,7 +136,7 @@ public final class FakePlayerPlugin extends JavaPlugin {
     private FppApiImpl fppApi;
     private BuiltinFppProfiler profiler;
 
-    private Component updateNotificationMessage = null;
+    private volatile Component updateNotificationMessage = null;
 
     private boolean worldEditAvailable = false;
 
@@ -368,6 +368,7 @@ public final class FakePlayerPlugin extends JavaPlugin {
         commandManager.register(inventoryCommand);
         commandManager.register(new SetOwnerCommand(this, fakePlayerManager));
         commandManager.register(new SaveCommand(this));
+        commandManager.register(new me.bill.fakePlayerPlugin.command.UpdateCommand(this));
 
         settingGui = new SettingGui(this);
         commandManager.register(new SettingCommand(settingGui, botSettingGui, fakePlayerManager));
@@ -460,7 +461,7 @@ public final class FakePlayerPlugin extends JavaPlugin {
             Config.debugStartup("WorldEdit detected - --wesel flag enabled for /fpp mine and /fpp place.");
         }
 
-        UpdateChecker.check(this);
+        UpdateChecker.start(this);
 
         heartbeatSender = new HeartbeatSender(this, fakePlayerManager);
         heartbeatSender.start();

@@ -406,8 +406,17 @@ public final class HelpGui implements Listener {
 
     private static Category categoryFor(String name) {
         return switch (name.toLowerCase()) {
-            case "spawn", "despawn", "delete", "list", "info", "check", "help", "reload", "settings", "save" -> Category
-                    .CORE;
+            case "spawn",
+                    "despawn",
+                    "delete",
+                    "list",
+                    "info",
+                    "check",
+                    "help",
+                    "reload",
+                    "settings",
+                    "save",
+                    "update" -> Category.CORE;
             case "tp", "tph", "freeze", "inventory", "inv", "xp", "setowner", "rename" -> Category.BOTS;
             case "move", "storage", "attack", "find", "sneak", "stop", "left-click", "right-click" -> Category.ACTIONS;
             case "auth" -> Category.AUTH;
@@ -441,6 +450,7 @@ public final class HelpGui implements Listener {
             case "settings" -> Material.COMPARATOR;
             case "sync" -> Material.OBSERVER;
             case "save" -> Material.ENDER_CHEST;
+            case "update" -> Material.HOPPER;
             case "xp" -> Material.EXPERIENCE_BOTTLE;
             case "personality", "persona" -> Material.WRITABLE_BOOK;
             case "storage" -> Material.BARREL;

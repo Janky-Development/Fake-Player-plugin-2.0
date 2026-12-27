@@ -31,7 +31,7 @@ import me.bill.fakePlayerPlugin.util.FppLogger;
 
 public class DatabaseManager {
 
-    private static final int SCHEMA_VERSION = 27;
+    private static final int SCHEMA_VERSION = 28;
 
     public static int getCurrentSchemaVersion() {
         return SCHEMA_VERSION;
@@ -124,7 +124,7 @@ public class DatabaseManager {
             + "  pve_enabled      BOOLEAN DEFAULT 0,"
             + "  pve_range        DOUBLE  DEFAULT 16.0,"
             + "  pve_priority     VARCHAR(16) DEFAULT NULL,"
-            + "  pve_mob_type     VARCHAR(64) DEFAULT NULL,"
+            + "  pve_mob_type     VARCHAR(1024) DEFAULT NULL,"
             + "  pve_smart_attack_mode VARCHAR(16) DEFAULT 'OFF',"
             + "  auto_milk_enabled BOOLEAN DEFAULT 1,"
             + "  prevent_bad_omen  BOOLEAN DEFAULT 1,"
@@ -171,7 +171,7 @@ public class DatabaseManager {
             + "  pve_enabled      BOOLEAN DEFAULT 0,"
             + "  pve_range        DOUBLE  DEFAULT 16.0,"
             + "  pve_priority     VARCHAR(16) DEFAULT NULL,"
-            + "  pve_mob_type     VARCHAR(64) DEFAULT NULL,"
+            + "  pve_mob_type     VARCHAR(1024) DEFAULT NULL,"
             + "  pve_smart_attack_mode VARCHAR(16) DEFAULT 'OFF',"
             + "  auto_milk_enabled BOOLEAN DEFAULT 1,"
             + "  prevent_bad_omen  BOOLEAN DEFAULT 1,"
@@ -513,7 +513,10 @@ public class DatabaseManager {
         {
             "ALTER TABLE fpp_active_bots ADD COLUMN left_click_interval_ticks  INT DEFAULT -1",
             "ALTER TABLE fpp_active_bots ADD COLUMN right_click_interval_ticks INT DEFAULT -1"
-        }
+        },
+        // MySQL only: longer target lists did not fit and failed the whole save. SQLite ignores column
+        // lengths and has no MODIFY COLUMN, so the statement is a silent no-op there.
+        {"ALTER TABLE fpp_active_bots MODIFY COLUMN pve_mob_type VARCHAR(1024) DEFAULT NULL"}
     };
 
     private volatile Connection connection;
@@ -720,7 +723,7 @@ public class DatabaseManager {
         execSilent("ALTER TABLE fpp_active_bots ADD COLUMN pve_enabled      BOOLEAN DEFAULT 0");
         execSilent("ALTER TABLE fpp_active_bots ADD COLUMN pve_range        DOUBLE  DEFAULT 16.0");
         execSilent("ALTER TABLE fpp_active_bots ADD COLUMN pve_priority     VARCHAR(16) DEFAULT NULL");
-        execSilent("ALTER TABLE fpp_active_bots ADD COLUMN pve_mob_type     VARCHAR(64) DEFAULT NULL");
+        execSilent("ALTER TABLE fpp_active_bots ADD COLUMN pve_mob_type     VARCHAR(1024) DEFAULT NULL");
         execSilent("ALTER TABLE fpp_active_bots ADD COLUMN pve_smart_attack_mode VARCHAR(16) DEFAULT 'OFF'");
         execSilent("ALTER TABLE fpp_active_bots ADD COLUMN auto_milk_enabled  BOOLEAN DEFAULT 1");
         execSilent("ALTER TABLE fpp_active_bots ADD COLUMN prevent_bad_omen   BOOLEAN DEFAULT 1");

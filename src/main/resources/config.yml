@@ -483,11 +483,15 @@ performance:
 # ═══════════════════════════════════════════════════════════════════════════════
 update-checker:
   enabled: true
-  # auto-update: when a newer release exists on Modrinth
+  # check-interval-hours: how often to look for a new release while the server is
+  # running. 0 checks only at startup. /fpp update checks right away.
+  check-interval-hours: 6
+  # auto-update: when a newer release for this Minecraft version exists on Modrinth
   # (https://modrinth.com/plugin/fake-player-plugin-fpp) it is downloaded into
-  # plugins/update/ under this jar's own file name, checked against Modrinth's
+  # plugins/update/, checked against Modrinth's
   # SHA-512, and installed by the server on its next restart. Nothing is replaced
-  # while the server is running. On by default - set to false to only be notified.
+  # while the server is running. On by default - set to false to only be notified
+  # and download with /fpp update install.
   auto-update: true
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -524,6 +528,7 @@ right-click:
 # ═══════════════════════════════════════════════════════════════════════════════
 attack-mob:
   default-range: 8.0
+  # nearest, lowest-health, highest-health or threat (mobs that are after the bot first).
   default-priority: nearest
   # Mode of a bare "/fpp attack <bot>": stand (hold position - AFK farms) or chase (hunt through pathfinding).
   default-mode: stand
@@ -536,9 +541,14 @@ attack-mob:
   # Chase mode: after the fight, walk back to where the bot started.
   return-to-post: true
   return-delay-ticks: 60
+  # Chase mode: how many blocks from its post a bot may go after a target (0 = no limit).
+  chase-leash: 0
   scan-interval-ticks: 5
   # Never auto-target tamed pets or villagers unless they are named explicitly.
   spare-friendlies: true
+  # Armor stands are only hit when named (--mobs armor_stand). Vanilla breaks a stand that is hit twice
+  # within 5 ticks; true spaces the hits out so it survives. Creative-mode bots then never hit stands.
+  protect-armor-stands: true
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # CLEAR (/fpp clear)

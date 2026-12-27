@@ -375,6 +375,14 @@ update-available:  "<#2A2735><st>━━━━━━━━━</st> <bold><#A78BFA
 update-beta:       "<#2A2735><st>━━━━━━━━━</st> <bold><#BAFF4F>ʙᴇᴛᴀ ᴠᴇʀꜱɪᴏɴ</#BAFF4F></bold> <#2A2735><st>━━━━━━━━━</st>\n  <#9691AB>Running   <#5F5B73>: <#BAFF4F>v{current}</#BAFF4F> <#5F5B73>(<#BAFF4F>ʙᴇᴛᴀ</#BAFF4F><#5F5B73>)\n  <#9691AB>Stable    <#5F5B73>: <#A78BFA>v{latest}</#A78BFA>\n  <#9691AB>Download  <#5F5B73>: <click:open_url:'https://modrinth.com/plugin/fake-player-plugin-fpp'><#A78BFA><underlined>Modrinth</underlined></#A78BFA></click><#9691AB>, <click:open_url:'https://hangar.papermc.io/Pepe-tf/FakePlayerPlugin'><#A78BFA><underlined>PaperMC</underlined></#A78BFA></click><#9691AB>, <click:open_url:'https://builtbybit.com/resources/fake-player-plugin.98704/'><#A78BFA><underlined>BuiltByBit</underlined></#A78BFA></click>\n<#2A2735><st>━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</st>"
 update-up-to-date: "{prefix}<#BAFF4F>ᴘʟᴜɢɪɴ ɪꜱ ᴜᴘ ᴛᴏ ᴅᴀᴛᴇ</#BAFF4F> <#5F5B73>(<#A78BFA>v{current}</#A78BFA><#5F5B73>)"
 update-failed:     "{prefix}<#9691AB>ᴄᴏᴜʟᴅ ɴᴏᴛ ᴄʜᴇᴄᴋ ꜰᴏʀ ᴜᴘᴅᴀᴛᴇꜱ."
+update-checking:   "{prefix}<#9691AB>ᴄʜᴇᴄᴋɪɴɢ ᴍᴏᴅʀɪɴᴛʜ ꜰᴏʀ ᴜᴘᴅᴀᴛᴇꜱ..."
+update-busy:       "{prefix}<#9691AB>ᴀɴ ᴜᴘᴅᴀᴛᴇ ᴄʜᴇᴄᴋ ɪꜱ ᴀʟʀᴇᴀᴅʏ ʀᴜɴɴɪɴɢ."
+update-usage:      "{prefix}<#FF6A5C>ᴜꜱᴀɢᴇ: <#EEECF7>/fpp update [install]"
+update-staged:     "{prefix}<#A78BFA>v{latest}</#A78BFA><#9691AB> ɪꜱ ᴅᴏᴡɴʟᴏᴀᴅᴇᴅ ᴀɴᴅ ᴡɪʟʟ ʙᴇ ɪɴꜱᴛᴀʟʟᴇᴅ ᴏɴ ᴛʜᴇ ɴᴇxᴛ ʀᴇꜱᴛᴀʀᴛ <#5F5B73>(<#9691AB>ʀᴜɴɴɪɴɢ v{current}<#5F5B73>)"
+update-install-hint: "{prefix}<click:run_command:'/fpp update install'><#BAFF4F><underlined>ᴄʟɪᴄᴋ ʜᴇʀᴇ</underlined></#BAFF4F></click><#9691AB> ᴏʀ ʀᴜɴ <#EEECF7>/fpp update install<#9691AB> ᴛᴏ ɪɴꜱᴛᴀʟʟ v{latest} ᴏɴ ᴛʜᴇ ɴᴇxᴛ ʀᴇꜱᴛᴀʀᴛ."
+update-download-failed: "{prefix}<#FF6A5C>ᴄᴏᴜʟᴅ ɴᴏᴛ ᴅᴏᴡɴʟᴏᴀᴅ v{latest}. ꜱᴇᴇ ᴛʜᴇ ᴄᴏɴꜱᴏʟᴇ."
+# {mc} - this server's Minecraft version
+update-unsupported: "{prefix}<#A78BFA>v{latest}</#A78BFA><#9691AB> ɪꜱ ᴏᴜᴛ, ʙᴜᴛ ɪᴛ ᴅᴏᴇꜱ ɴᴏᴛ ꜱᴜᴘᴘᴏʀᴛ ᴍɪɴᴇᴄʀᴀꜰᴛ {mc} ʏᴇᴛ."
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -391,7 +399,7 @@ version-unsupported-admin: "<#2A2735><st>━━━━━━━━━</st> <bold>
 # ═════════════════════════════════════════════════════════════════════════════
 
 # {name} - bot display name
-attack-usage:        "{prefix}<#FF6A5C>ᴜꜱᴀɢᴇ<#9691AB>: <#A78BFA>/fpp attack <bot|--all> [--stand|--chase] [--hostile|--any|--mobs <types>] [--range <n>] [--priority nearest|lowest-health] [--once]</#A78BFA><#9691AB> | <#A78BFA>/fpp attack <bot> --status</#A78BFA><#9691AB> | <#A78BFA>/fpp attack --stop</#A78BFA><#9691AB>."
+attack-usage:        "{prefix}<#FF6A5C>ᴜꜱᴀɢᴇ<#9691AB>: <#A78BFA>/fpp attack <bot|--all> [--stand|--chase] [--hostile|--any|--mobs <types>] [--ignore <types>] [--range <n>] [--priority nearest|lowest-health|highest-health|threat] [--once]</#A78BFA><#9691AB> | <#A78BFA>/fpp attack <bot> --status</#A78BFA><#9691AB> | <#A78BFA>/fpp attack --stop</#A78BFA><#9691AB>."
 attack-not-found:    "{prefix}<#FF6A5C>ʙᴏᴛ <#A78BFA>{name}</#A78BFA><#FF6A5C> ᴅᴏᴇꜱ ɴᴏᴛ ᴇxɪꜱᴛ."
 attack-bot-offline:  "{prefix}<#FF6A5C><#A78BFA>{name}</#A78BFA><#FF6A5C> ʜᴀꜱ ɴᴏ ᴀᴄᴛɪᴠᴇ ᴘʟᴀʏᴇʀ ʙᴏᴅʏ."
 attack-started:      "{prefix}<#9691AB><#A78BFA>{name}</#A78BFA><#9691AB> ꜱᴛᴀʀᴛᴇᴅ ᴀᴛᴛᴀᴄᴋɪɴɢ ᴄᴏɴᴛɪɴᴜᴏᴜꜱʟʏ."
@@ -401,7 +409,7 @@ attack-stopped-all:  "{prefix}<#9691AB>ꜱᴛᴏᴘᴘᴇᴅ ᴀʟʟ ʙᴏᴛꜱ
 attack-no-bots:      "{prefix}<#FF6A5C>ɴᴏ ᴀᴄᴛɪᴠᴇ ʙᴏᴛꜱ ꜰᴏᴜɴᴅ."
 attack-started-all:  "{prefix}<#9691AB><#A78BFA>{count}</#A78BFA><#9691AB> ʙᴏᴛꜱ ꜱᴛᴀʀᴛᴇᴅ ᴀᴛᴛᴀᴄᴋɪɴɢ."
 attack-started-config: "{prefix}<#9691AB><#A78BFA>{name}</#A78BFA><#9691AB> ɪꜱ ᴏɴ ᴅᴜᴛʏ <#5F5B73>•</#5F5B73> <#A78BFA>{mode}</#A78BFA><#9691AB>, ʀᴀɴɢᴇ <#A78BFA>{range}</#A78BFA><#9691AB>, ᴛᴀʀɢᴇᴛꜱ <#A78BFA>{targets}</#A78BFA><#9691AB>."
-attack-status-on:    "{prefix}<#A78BFA>{name}</#A78BFA><#9691AB> ꜰɪɢʜᴛɪɴɢ <#5F5B73>•</#5F5B73> <#A78BFA>{mode}</#A78BFA><#9691AB>, ʀᴀɴɢᴇ <#A78BFA>{range}</#A78BFA><#9691AB>, ᴛᴀʀɢᴇᴛꜱ <#A78BFA>{targets}</#A78BFA><#9691AB>, ᴄᴜʀʀᴇɴᴛ ᴛᴀʀɢᴇᴛ <#A78BFA>{target}</#A78BFA><#9691AB>."
+attack-status-on:    "{prefix}<#A78BFA>{name}</#A78BFA><#9691AB> ꜰɪɢʜᴛɪɴɢ <#5F5B73>•</#5F5B73> <#A78BFA>{mode}</#A78BFA><#9691AB>, ʀᴀɴɢᴇ <#A78BFA>{range}</#A78BFA><#9691AB>, ᴛᴀʀɢᴇᴛꜱ <#A78BFA>{targets}</#A78BFA><#9691AB>, ᴘʀɪᴏʀɪᴛʏ <#A78BFA>{priority}</#A78BFA><#9691AB>, ᴄᴜʀʀᴇɴᴛ ᴛᴀʀɢᴇᴛ <#A78BFA>{target}</#A78BFA><#9691AB>, ʜɪᴛꜱ <#A78BFA>{hits}</#A78BFA><#9691AB>."
 attack-status-off:   "{prefix}<#A78BFA>{name}</#A78BFA><#9691AB> ɪꜱ ɴᴏᴛ ꜰɪɢʜᴛɪɴɢ."
 attack-unknown-mob:  "{prefix}<#FF6A5C>ᴜɴᴋɴᴏᴡɴ ᴍᴏʙ ᴛʏᴘᴇ <#A78BFA>{type}</#A78BFA><#FF6A5C>."
 attack-invalid-range: "{prefix}<#FF6A5C>ʀᴀɴɢᴇ ᴍᴜꜱᴛ ʙᴇ ʙᴇᴛᴡᴇᴇɴ 1 ᴀɴᴅ <#A78BFA>{max}</#A78BFA><#FF6A5C>."

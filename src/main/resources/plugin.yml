@@ -1,5 +1,5 @@
 name: FakePlayerPlugin
-version: '2.1.9'
+version: '2.1.10'
 main: me.bill.fakePlayerPlugin.FakePlayerPlugin
 api-version: '1.21'
 folia-supported: true
@@ -74,6 +74,7 @@ permissions:
       fpp.delete.all:           true
       fpp.list:                 true
       fpp.reload:               true
+      fpp.update:               true
       fpp.info:                 true
       fpp.tp:                   true
       fpp.tph:                  true
@@ -558,6 +559,10 @@ permissions:
 
   fpp.reload:
     description: Hot-reload plugin config with /fpp reload. Trusted admins only.
+    default: op
+
+  fpp.update:
+    description: Check for and download plugin updates with /fpp update. Trusted admins only.
     default: op
 
   fpp.settings:

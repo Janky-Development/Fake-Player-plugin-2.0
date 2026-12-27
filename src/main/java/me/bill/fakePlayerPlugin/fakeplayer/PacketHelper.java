@@ -170,7 +170,8 @@ public final class PacketHelper {
                 entityTypePlayer = scanStaticField(entityTypeClass, "PLAYER");
             } catch (NoSuchFieldException e) {
                 // 26.3 moved the entity type constants out of EntityType into EntityTypes
-                entityTypePlayer = scanStaticField(nmsLoader.loadClass("net.minecraft.world.entity.EntityTypes"), "PLAYER");
+                entityTypePlayer =
+                        scanStaticField(nmsLoader.loadClass("net.minecraft.world.entity.EntityTypes"), "PLAYER");
             }
 
             playerInfoUpdateCtor = findPlayerInfoUpdateCtor();

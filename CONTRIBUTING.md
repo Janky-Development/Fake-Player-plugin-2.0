@@ -43,7 +43,7 @@ believe you have a legitimate use case, open a discussion first - don't lead wit
 ## Development Setup
 
 - **JDK 21+**, Gradle wrapper included.
-- Build: `./gradlew clean shadowJar` → `build/libs/fake-player-plugin-<version>-all.jar`
+- Build: `./gradlew clean shadowJar` → `build/libs/fake-player-plugin-<version>.jar`
 - Formatting: `./gradlew spotlessApply` (CI-enforced style; run it before committing)
 
 ## Pull Request Guidelines

@@ -45,6 +45,8 @@ import me.bill.fakePlayerPlugin.command.LeftClickCommand;
 import me.bill.fakePlayerPlugin.command.RightClickCommand;
 import me.bill.fakePlayerPlugin.config.Config;
 import me.bill.fakePlayerPlugin.economy.RentalPurchases;
+import me.bill.fakePlayerPlugin.fakeplayer.AttackPriority;
+import me.bill.fakePlayerPlugin.fakeplayer.AttackTargets;
 import me.bill.fakePlayerPlugin.fakeplayer.BotFoods;
 import me.bill.fakePlayerPlugin.fakeplayer.FakePlayer;
 import me.bill.fakePlayerPlugin.fakeplayer.FakePlayerManager;
@@ -190,6 +192,7 @@ public final class BotSettingGui implements Listener {
         list.add(new MobDisplay(EntityType.ZOMBIE_HORSE, Material.ROTTEN_FLESH, "ᴢᴏᴍʙɪᴇ ʜᴏʀꜱᴇ", "ᴜɴᴅᴇᴀᴅ"));
         list.add(new MobDisplay(EntityType.ZOMBIE_VILLAGER, Material.GOLDEN_APPLE, "ᴢᴏᴍʙɪᴇ ᴠɪʟʟᴀɢᴇʀ", "ʜᴏꜱᴛɪʟᴇ"));
         list.add(new MobDisplay(EntityType.ZOGLIN, Material.ROTTEN_FLESH, "ᴢᴏɢʟɪɴ", "ʜᴏꜱᴛɪʟᴇ"));
+        list.add(new MobDisplay(EntityType.ARMOR_STAND, Material.ARMOR_STAND, "ᴀʀᴍᴏʀ ꜱᴛᴀɴᴅ", "ᴏʙᴊᴇᴄᴛ"));
 
         MOB_LIST = Collections.unmodifiableList(list);
     }
@@ -792,8 +795,7 @@ public final class BotSettingGui implements Listener {
 
     private void cyclePriority(FakePlayer bot) {
         String old = bot.getPvePriority();
-        String current = bot.getPvePriority();
-        bot.setPvePriority("nearest".equals(current) ? "lowest-health" : "nearest");
+        bot.setPvePriority(AttackPriority.fromStored(old).next().id());
         fireSettingChange(bot, "pve_priority", old, bot.getPvePriority());
     }
 
@@ -1155,10 +1157,9 @@ public final class BotSettingGui implements Listener {
                         ? buildMobBarItem(Material.MAGENTA_STAINED_GLASS_PANE, "◄  ᴘʀᴇᴠɪᴏᴜꜱ ᴘᴀɢᴇ", COMING_SOON_COLOR)
                         : glassFiller(Material.GRAY_STAINED_GLASS_PANE));
 
-        inv.setItem(47, glassFiller(Material.GRAY_STAINED_GLASS_PANE));
         inv.setItem(48, glassFiller(Material.GRAY_STAINED_GLASS_PANE));
 
-        boolean isAllHostile = selectedTypes.isEmpty();
+        boolean isAllHostile = AttackTargets.wanted(selectedTypes).isEmpty();
         ItemStack clearItem = new ItemStack(isAllHostile ? Material.NETHER_STAR : Material.STRUCTURE_VOID);
         ItemMeta clearMeta = clearItem.getItemMeta();
         if (isAllHostile) {
@@ -1265,7 +1266,7 @@ public final class BotSettingGui implements Listener {
             manager.persistBotSettings(bot);
             restartPveIfActive(bot);
             playUiClick(player, 1.2f);
-            int count = bot.getPveMobTypes().size();
+            int count = AttackTargets.wanted(bot.getPveMobTypes()).size();
             String label = nowSelected
                     ? "+" + mob.displayName + " (" + count + " ꜱᴇʟᴇᴄᴛᴇᴅ)"
                     : "-" + mob.displayName + " (" + (count == 0 ? "ᴀʟʟ ʜᴏꜱᴛɪʟᴇ" : count + " ꜱᴇʟᴇᴄᴛᴇᴅ") + ")";
@@ -1978,7 +1979,7 @@ public final class BotSettingGui implements Listener {
             case "pve_range" -> (int) bot.getPveRange() + " ʙʟᴏᴄᴋꜱ";
             case "pve_priority" -> bot.getPvePriority() != null ? bot.getPvePriority() : "nearest";
             case "pve_mob_type" -> {
-                Set<String> types = bot.getPveMobTypes();
+                Set<String> types = AttackTargets.wanted(bot.getPveMobTypes());
                 if (types.isEmpty()) yield "ᴀʟʟ ʜᴏꜱᴛɪʟᴇ";
                 if (types.size() == 1) {
                     String t = types.iterator().next();
@@ -2095,7 +2096,7 @@ public final class BotSettingGui implements Listener {
             };
             case "share_control" -> Material.PLAYER_HEAD;
             case "pve_mob_type" -> {
-                Set<String> types = bot.getPveMobTypes();
+                Set<String> types = AttackTargets.wanted(bot.getPveMobTypes());
                 if (types.isEmpty()) yield Material.ZOMBIE_HEAD;
                 if (types.size() == 1) {
                     String t = types.iterator().next();
@@ -2457,7 +2458,8 @@ public final class BotSettingGui implements Listener {
                         BotEntry.cyclePriority(
                                 "pve_priority",
                                 "ᴛᴀʀɢᴇᴛ ᴘʀɪᴏʀɪᴛʏ",
-                                "ʜᴏᴡ ᴛʜᴇ ʙᴏᴛ ᴄʜᴏᴏꜱᴇꜱ ɪᴛꜱ ᴛᴀʀɢᴇᴛ.\n" + "ᴄʏᴄʟᴇꜱ: nearest ↔ lowest-health",
+                                "ʜᴏᴡ ᴛʜᴇ ʙᴏᴛ ᴄʜᴏᴏꜱᴇꜱ ɪᴛꜱ ᴛᴀʀɢᴇᴛ.\n" + "ᴄʏᴄʟᴇꜱ: "
+                                        + String.join(" → ", AttackPriority.ids()),
                                 Material.COMPARATOR,
                                 false)));
     }

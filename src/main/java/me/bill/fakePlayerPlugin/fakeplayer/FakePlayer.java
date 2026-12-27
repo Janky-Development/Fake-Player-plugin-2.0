@@ -779,7 +779,7 @@ public final class FakePlayer {
         pveMobTypes.clear();
         if (v != null && !v.isBlank()) {
             for (String part : v.split(",")) {
-                String trimmed = part.trim();
+                String trimmed = part.trim().toUpperCase(Locale.ROOT);
                 if (!trimmed.isEmpty()) pveMobTypes.add(trimmed);
             }
         }
@@ -798,6 +798,7 @@ public final class FakePlayer {
             pveMobTypes.remove(type);
             return false;
         } else {
+            pveMobTypes.remove("!" + type); // picking a mob overrides an earlier --ignore of it
             pveMobTypes.add(type);
             return true;
         }

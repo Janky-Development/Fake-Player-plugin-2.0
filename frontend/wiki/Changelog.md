@@ -1,5 +1,44 @@
 # Changelog
 
+## v2.1.10 (Beta)
+
+Attack rework with armor stand support, and a better auto updater.
+
+Armor stand support by [@rrvk](https://github.com/rrvk) in
+[#7](https://github.com/Janky-Development/Fake-Player-plugin-2.0/pull/7). Thanks!
+
+### Added
+- **Armor stand targets** - `/fpp attack <bot> --mobs armor_stand`. Only attacked when named, and hits
+  are spaced out so the stand survives (`attack-mob.protect-armor-stands`).
+- **Groups in `--mobs`** - mix `hostile`, `animals` and `all` with types.
+- **`--ignore <types>`** - mobs the bot never attacks.
+- **Priorities `highest-health` and `threat`**
+- **`attack-mob.chase-leash`** - limits how far a hunting bot goes from its post.
+- **`--status`** shows priority and hits, and works with `--all`.
+- **`/fpp update [install]`** - check Modrinth now, or download the update for the next restart.
+- Update checks run every 6 hours (`update-checker.check-interval-hours`).
+
+### Changed
+- Standing bots attack what they can reach first.
+- Weapon choice counts Smite, Bane of Arthropods and Impaling.
+- `/fpp attack` saves right away, and `--range` goes up to 64.
+- `FppBotAttackEvent#getDamage` returns the real damage.
+- Updates only install if they support your Minecraft version and platform.
+
+### Fixed
+- Hunting bots were pulled back with every hit, got stuck behind fences, walls and other bots, and
+  stopped short of their post.
+- Standing bots stayed locked on mobs they could not hit.
+- `criticals: true` made bots jump without hitting.
+- `--all --status` started every bot attacking.
+- `--stop` also stopped bots the sender does not control.
+- An unused `--once` stopped the next attack after one hit.
+- MySQL: long target lists could not be saved.
+- The PVE mob selector had no "previous page" button.
+- Updated jars kept the old version in their file name.
+
+---
+
 ## v2.1.9 (Beta)
 
 Paper 26.4 support.

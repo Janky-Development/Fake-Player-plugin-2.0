@@ -1,15 +1,28 @@
 package me.bill.fakePlayerPlugin.util;
 
-import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.net.HttpURLConnection;
-import java.net.SocketTimeoutException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.Plugin;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import me.bill.fakePlayerPlugin.FakePlayerPlugin;
 import me.bill.fakePlayerPlugin.config.Config;
@@ -17,522 +30,330 @@ import me.bill.fakePlayerPlugin.lang.Lang;
 import me.bill.fakePlayerPlugin.permission.Perm;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
+/**
+ * Looks for new releases on Modrinth, at startup and every {@code update-checker.check-interval-hours},
+ * and stages the newest one that supports this server for the next restart.
+ */
 public final class UpdateChecker {
 
-    private static final String MODRINTH_SLUG = "fake-player-plugin-fpp";
+    private static final String SLUG = "fake-player-plugin-fpp";
+    private static final String PAGE = "https://modrinth.com/plugin/" + SLUG;
+    private static final String API =
+            "https://api.modrinth.com/v2/project/" + SLUG + "/version?include_changelog=false";
 
-    /** Newest first. A handful is enough to find the latest release even if betas are mixed in. */
-    private static final String MODRINTH_API =
-            "https://api.modrinth.com/v2/project/" + MODRINTH_SLUG + "/version?limit=10";
+    private static final long TICKS_PER_MINUTE = 20L * 60L;
+    private static final long RETRY_MS = 15L * 60L * 1000L;
+    private static final Pattern LEADING_NUMBER = Pattern.compile("^\\d{1,9}");
 
-    private static final String MODRINTH_PAGE = "https://modrinth.com/plugin/" + MODRINTH_SLUG;
+    /** One check at a time, so two of them never write the same download. */
+    private static final AtomicBoolean running = new AtomicBoolean();
 
-    /** Only ever downloaded from Modrinth's own CDN, over https. */
-    private static final String MODRINTH_CDN_HOST = "cdn.modrinth.com";
-
-    private static final long MAX_JAR_BYTES = 64L * 1024 * 1024;
-
-    private static final String VERCEL_API_BASE = "https://fpp.wtf";
-
-    private static final Pattern VERSION_REGEX = Pattern.compile("v?\\d+(?:\\.\\d+)+");
-
-    private static volatile UpdateInfo cachedResult = null;
-    private static volatile long cacheTimestamp = 0L;
-    private static final long CACHE_TTL_MS = 5L * 60L * 1000L;
+    private static volatile long lastCheck;
+    private static volatile boolean lastFailed;
+    /** Last result told to console and admins, so periodic checks do not repeat themselves. */
+    private static volatile String announced;
 
     private UpdateChecker() {}
 
-    public static void check(Plugin plugin) {
-        if (!Config.updateCheckerEnabled()) {
-            Config.debug("Update checker disabled in config.");
-            return;
-        }
-        FppScheduler.runAsync(plugin, () -> {
-            UpdateInfo info = fetchOrCached(plugin);
-            FppScheduler.runSync(plugin, () -> handleResultOnMainThread(plugin, info));
-        });
-    }
+    /** A Modrinth release with its main jar; the file fields are null when it has none. */
+    record Release(
+            String version, Set<String> gameVersions, Set<String> loaders, String fileName, String url, String sha512) {
 
-    public static void handleResultOnMainThread(Plugin plugin, UpdateInfo info) {
-        if (info == null) return;
-
-        if (info.error != null) {
-
-            Component failMsg = Lang.get("update-failed");
-            FppLogger.warn(
-                    stripLangPrefix(PlainTextComponentSerializer.plainText().serialize(failMsg))
-                            + " ("
-                            + info.error
-                            + ")");
-
-            for (Player p : plugin.getServer().getOnlinePlayers()) {
-                if (Perm.has(p, Perm.OP)) p.sendMessage(failMsg);
-            }
-            return;
-        }
-
-        String latestClean = stripV(info.latest);
-        String currentClean = stripV(info.current);
-
-        int cmp = compareVersions(info.current, info.latest);
-        boolean updateAvailable = cmp < 0;
-        boolean isBeta = cmp > 0;
-
-        if (updateAvailable) {
-
-            FppLogger.warn(
-                    "Update available! v" + currentClean + " → v" + latestClean + " | Download: " + MODRINTH_PAGE);
-
-            Component msg = Lang.get("update-available", "current", currentClean, "latest", latestClean);
-
-            for (Player p : plugin.getServer().getOnlinePlayers()) {
-                if (Perm.has(p, Perm.OP)) p.sendMessage(msg);
-            }
-
-            if (plugin instanceof FakePlayerPlugin fpp) {
-                fpp.setUpdateNotification(msg);
-                fpp.setLatestKnownVersion(latestClean);
-            }
-
-            if (Config.updateCheckerAutoUpdate()) stageUpdate(plugin, info, latestClean);
-
-        } else if (isBeta) {
-
-            FppLogger.warn("Running BETA v"
-                    + currentClean
-                    + " (latest stable: v"
-                    + latestClean
-                    + "). "
-                    + "Download stable: "
-                    + MODRINTH_PAGE);
-
-            Component msg = Lang.get("update-beta", "current", currentClean, "latest", latestClean);
-
-            for (Player p : plugin.getServer().getOnlinePlayers()) {
-                if (Perm.has(p, Perm.OP)) p.sendMessage(msg);
-            }
-
-            if (plugin instanceof FakePlayerPlugin fpp) {
-                fpp.setUpdateNotification(msg);
-                fpp.setLatestKnownVersion(latestClean);
-                fpp.setRunningBeta(true);
-            }
-
-        } else {
-
-            Component ok = Lang.get("update-up-to-date", "current", currentClean);
-            FppLogger.success(
-                    stripLangPrefix(PlainTextComponentSerializer.plainText().serialize(ok)));
-
-            if (plugin instanceof FakePlayerPlugin fpp) {
-                fpp.setUpdateNotification(null);
-                fpp.setRunningBeta(false);
-            }
+        boolean supports(String minecraft, boolean folia) {
+            if (!gameVersions.contains(minecraft)) return false;
+            return folia
+                    ? loaders.contains("folia")
+                    : loaders.contains("paper") || loaders.contains("purpur") || loaders.contains("spigot");
         }
     }
 
-    // ── auto update ──────────────────────────────────────────────────────────────────────────
+    public static void start(FakePlayerPlugin plugin) {
+        if (Config.updateCheckerEnabled()) check(plugin, null, false);
+        FppScheduler.runSyncRepeating(
+                plugin,
+                () -> {
+                    if (Config.updateCheckerEnabled() && isDue()) check(plugin, null, false);
+                },
+                TICKS_PER_MINUTE,
+                TICKS_PER_MINUTE);
+    }
 
-    private static final java.util.concurrent.atomic.AtomicReference<String> stagedVersion =
-            new java.util.concurrent.atomic.AtomicReference<>();
+    private static boolean isDue() {
+        long age = System.currentTimeMillis() - lastCheck;
+        if (lastCheck == 0L) return true;
+        if (lastFailed) return age >= RETRY_MS;
+        int hours = Config.updateCheckerIntervalHours();
+        return hours > 0 && age >= hours * 3_600_000L;
+    }
 
     /**
-     * Downloads the latest release into the server's update folder under the <em>same file name as
-     * the running jar</em>. Paper/Bukkit replace a plugin jar with the same-named file from
-     * {@code plugins/update} on the next start, so the new version goes live on the next restart
-     * without anything being swapped while the server is running.
+     * Checks Modrinth in the background.
      *
-     * <p>Safety: the file must come from Modrinth's CDN over https, be a plain {@code .jar} within a
-     * size limit, and match the SHA-512 Modrinth publishes for it; anything else is discarded.
+     * @param requester gets the result as a message; null for automatic checks
+     * @param install download the update even if {@code auto-update} is off
      */
-    private static void stageUpdate(Plugin plugin, UpdateInfo info, String latestClean) {
-        if (!(plugin instanceof FakePlayerPlugin fpp)) return;
-        if (info.sha512 == null || info.sha512.isBlank() || info.downloadUrl == null) {
-            FppLogger.warn("Auto-update skipped: no verifiable file in the Modrinth response.");
+    public static void check(FakePlayerPlugin plugin, CommandSender requester, boolean install) {
+        if (!running.compareAndSet(false, true)) {
+            if (requester != null) requester.sendMessage(Lang.get("update-busy"));
             return;
         }
-        if (latestClean.equals(stagedVersion.get())) return; // already downloaded this run
-        final java.net.URI uri;
         try {
-            uri = URI.create(info.downloadUrl);
-        } catch (IllegalArgumentException e) {
+            FppScheduler.runAsync(plugin, () -> {
+                try {
+                    run(plugin, requester, install);
+                } finally {
+                    running.set(false);
+                }
+            });
+        } catch (RuntimeException e) {
+            running.set(false);
+            throw e;
+        }
+    }
+
+    private static void run(FakePlayerPlugin plugin, CommandSender requester, boolean install) {
+        String current = stripV(plugin.getPluginMeta().getVersion());
+        String userAgent = "FakePlayerPlugin/" + current + " (" + PAGE + ")";
+
+        List<Release> releases;
+        try {
+            releases = parse(fetch(userAgent));
+            if (releases.isEmpty()) throw new IOException("Modrinth returned no releases");
+        } catch (IOException | RuntimeException e) {
+            if (!lastFailed) FppLogger.warn("Could not check Modrinth for updates: " + describe(e));
+            lastFailed = true;
+            lastCheck = System.currentTimeMillis();
+            tell(plugin, requester, Lang.get("update-failed"));
             return;
         }
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || !MODRINTH_CDN_HOST.equalsIgnoreCase(uri.getHost())) {
-            FppLogger.warn("Auto-update skipped: download host '" + uri.getHost() + "' is not " + MODRINTH_CDN_HOST);
-            return;
-        }
-        if (info.fileSize > MAX_JAR_BYTES) {
-            FppLogger.warn("Auto-update skipped: file is unexpectedly large (" + info.fileSize + " bytes).");
+        lastFailed = false;
+        lastCheck = System.currentTimeMillis();
+
+        String minecraft = Bukkit.getMinecraftVersion();
+        Release newest = newest(releases);
+        Release usable = newest(
+                releases.stream().filter(r -> r.supports(minecraft, isFolia())).toList());
+        plugin.setLatestKnownVersion(newest.version());
+        plugin.setRunningBeta(false);
+
+        if (usable != null && compareVersions(current, usable.version()) < 0) {
+            offer(plugin, requester, install, current, usable, userAgent);
             return;
         }
 
-        FppScheduler.runAsync(plugin, () -> {
+        int cmp = compareVersions(current, newest.version());
+        if (cmp < 0) {
+            plugin.setUpdateNotification(null);
+            Component msg = Lang.get("update-unsupported", "latest", newest.version(), "mc", minecraft);
+            if (announce("unsupported " + newest.version())) {
+                FppLogger.info("FPP v" + newest.version() + " is out, but it is not marked for Minecraft " + minecraft
+                        + ". Staying on v" + current + ".");
+            }
+            tell(plugin, requester, msg);
+        } else if (cmp > 0) {
+            Component msg = Lang.get("update-beta", "current", current, "latest", newest.version());
+            plugin.setRunningBeta(true);
+            plugin.setUpdateNotification(msg);
+            if (announce("beta " + newest.version())) {
+                FppLogger.warn("Running BETA v" + current + " (latest stable: v" + newest.version()
+                        + "). Download stable: " + PAGE);
+                tellAdmins(plugin, requester, msg);
+            }
+            tell(plugin, requester, msg);
+        } else {
+            plugin.setUpdateNotification(null);
+            if (announce("current")) FppLogger.success("FPP is up to date (v" + current + ").");
+            tell(plugin, requester, Lang.get("update-up-to-date", "current", current));
+        }
+    }
+
+    private static void offer(
+            FakePlayerPlugin plugin,
+            CommandSender requester,
+            boolean install,
+            String current,
+            Release release,
+            String userAgent) {
+        String latest = release.version();
+        plugin.setLatestKnownVersion(latest);
+
+        String staged = UpdateInstaller.stagedVersion(plugin);
+        boolean ready = staged != null && compareVersions(staged, latest) >= 0;
+        if (ready) latest = stripV(staged);
+
+        if (!ready && (install || Config.updateCheckerAutoUpdate())) {
             try {
-                java.io.File running = fpp.getPluginJar();
-                java.io.File updateDir = org.bukkit.Bukkit.getUpdateFolderFile();
-                if (running == null || updateDir == null) return;
-                if (!updateDir.isDirectory() && !updateDir.mkdirs()) return;
-
-                java.io.File target = new java.io.File(updateDir, running.getName());
-                java.io.File tmp = new java.io.File(updateDir, running.getName() + ".part");
-
-                // Already staged by an earlier run (same content) - nothing to do.
-                if (target.isFile() && info.sha512.equalsIgnoreCase(sha512Of(target))) {
-                    stagedVersion.set(latestClean);
-                    FppLogger.info("Update v" + latestClean + " is already staged; it installs on the next restart.");
-                    return;
+                UpdateInstaller.stage(plugin, release, userAgent);
+                ready = true;
+            } catch (IOException | RuntimeException e) {
+                lastFailed = true; // try again soon instead of after the full interval
+                if (announce("failed " + latest)) {
+                    FppLogger.warn("Could not download FPP v" + latest + ": " + describe(e)
+                            + ". Trying again later; manual download: " + PAGE);
                 }
+                plugin.setUpdateNotification(available(current, latest));
+                tell(plugin, requester, Lang.get("update-download-failed", "latest", latest));
+                return;
+            }
+        }
 
-                HttpURLConnection conn = (HttpURLConnection) uri.toURL().openConnection();
-                conn.setConnectTimeout(10_000);
-                conn.setReadTimeout(30_000);
-                conn.setRequestProperty(
-                        "User-Agent", "FakePlayerPlugin-AutoUpdate/" + info.current + " (" + MODRINTH_PAGE + ")");
-                if (conn.getResponseCode() != 200) {
-                    FppLogger.warn("Auto-update download failed: HTTP " + conn.getResponseCode());
-                    return;
-                }
+        Component msg =
+                ready ? Lang.get("update-staged", "current", current, "latest", latest) : available(current, latest);
+        plugin.setUpdateNotification(msg);
+        if (announce((ready ? "staged " : "available ") + latest)) {
+            if (ready) {
+                FppLogger.success("FPP v" + latest + " is downloaded and will be installed on the next restart"
+                        + " (running v" + current + ").");
+            } else {
+                FppLogger.warn("Update available! v" + current + " → v" + latest
+                        + " | Run /fpp update install, or download: " + PAGE);
+            }
+            tellAdmins(plugin, requester, msg);
+        }
+        tell(plugin, requester, msg);
+    }
 
-                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-512");
-                long total = 0;
-                try (java.io.InputStream in = conn.getInputStream();
-                        java.io.OutputStream out = new java.io.FileOutputStream(tmp)) {
-                    byte[] buf = new byte[16 * 1024];
-                    int n;
-                    while ((n = in.read(buf)) != -1) {
-                        total += n;
-                        if (total > MAX_JAR_BYTES) throw new java.io.IOException("download exceeds size limit");
-                        md.update(buf, 0, n);
-                        out.write(buf, 0, n);
-                    }
-                }
+    private static Component available(String current, String latest) {
+        return Lang.get("update-available", "current", current, "latest", latest)
+                .append(Component.newline())
+                .append(Lang.get("update-install-hint", "latest", latest));
+    }
 
-                String actual = java.util.HexFormat.of().formatHex(md.digest());
-                if (!actual.equalsIgnoreCase(info.sha512)) {
-                    //noinspection ResultOfMethodCallIgnored
-                    tmp.delete();
-                    FppLogger.warn("Auto-update discarded: SHA-512 of the download did not match Modrinth's.");
-                    return;
-                }
+    private static boolean announce(String result) {
+        if (result.equals(announced)) return false;
+        announced = result;
+        return true;
+    }
 
-                java.nio.file.Files.move(
-                        tmp.toPath(),
-                        target.toPath(),
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-                stagedVersion.set(latestClean);
-                FppLogger.success("Update v" + latestClean + " downloaded and verified - it will be installed"
-                        + " when the server restarts (plugins/update/" + target.getName() + ").");
-                FppScheduler.runSync(plugin, () -> {
-                    Component note = Component.text(
-                            "FPP v" + latestClean + " was downloaded and will be installed on the next restart.");
-                    for (Player p : plugin.getServer().getOnlinePlayers()) {
-                        if (Perm.has(p, Perm.OP)) p.sendMessage(note);
-                    }
-                });
-            } catch (Exception e) {
-                FppLogger.warn("Auto-update failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+    private static void tell(FakePlayerPlugin plugin, CommandSender requester, Component msg) {
+        if (requester != null) FppScheduler.runSync(plugin, () -> requester.sendMessage(msg));
+    }
+
+    private static void tellAdmins(FakePlayerPlugin plugin, CommandSender except, Component msg) {
+        FppScheduler.runSync(plugin, () -> {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (!p.equals(except) && (Perm.has(p, Perm.OP) || Perm.has(p, Perm.NOTIFY))) p.sendMessage(msg);
             }
         });
     }
 
-    private static String sha512Of(java.io.File f) throws Exception {
-        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-512");
-        try (java.io.InputStream in = new java.io.FileInputStream(f)) {
-            byte[] buf = new byte[16 * 1024];
-            int n;
-            while ((n = in.read(buf)) != -1) md.update(buf, 0, n);
+    // ── Modrinth ─────────────────────────────────────────────────────────────────────────────
+
+    private static String fetch(String userAgent) throws IOException {
+        HttpURLConnection conn = (HttpURLConnection) URI.create(API).toURL().openConnection();
+        try {
+            conn.setConnectTimeout(10_000);
+            conn.setReadTimeout(10_000);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("User-Agent", userAgent);
+            int code = conn.getResponseCode();
+            if (code != 200) throw new IOException("HTTP " + code);
+            try (Reader in = new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8)) {
+                StringBuilder sb = new StringBuilder();
+                char[] buf = new char[8192];
+                int n;
+                while ((n = in.read(buf)) != -1) sb.append(buf, 0, n);
+                return sb.toString();
+            }
+        } finally {
+            conn.disconnect();
         }
-        return java.util.HexFormat.of().formatHex(md.digest());
     }
 
-    public static void invalidateCache() {
-        cachedResult = null;
-        cacheTimestamp = 0L;
-        Config.debug("UpdateChecker: cache invalidated.");
-    }
+    /** All versions published as "release"; betas and alphas are left out. */
+    static List<Release> parse(String json) {
+        List<Release> releases = new ArrayList<>();
+        for (JsonElement el : JsonParser.parseString(json).getAsJsonArray()) {
+            JsonObject version = el.getAsJsonObject();
+            if (!"release".equals(string(version, "version_type"))) continue;
+            String number = string(version, "version_number");
+            if (number == null) continue;
 
-    public static final class UpdateInfo {
-        public String latest;
-        public boolean latestStartsWithV;
-        public String current;
-        public boolean currentStartsWithV;
-        public String error;
-        public String downloadUrl;
-        /** Primary file of the latest release - set only for Modrinth results. */
-        public String fileName;
-
-        public String sha512;
-        public long fileSize;
-    }
-
-    private static UpdateInfo fetchOrCached(Plugin plugin) {
-        long now = System.currentTimeMillis();
-        if (cachedResult != null && (now - cacheTimestamp) < CACHE_TTL_MS) {
-            cachedResult.current = plugin.getPluginMeta().getVersion();
-            cachedResult.currentStartsWithV = cachedResult.current.startsWith("v");
-            Config.debug("UpdateChecker: using cached result (age " + ((now - cacheTimestamp) / 1000) + "s).");
-            return cachedResult;
+            JsonObject jar = mainJar(version);
+            JsonObject hashes = jar != null && jar.has("hashes") ? jar.getAsJsonObject("hashes") : null;
+            releases.add(new Release(
+                    stripV(number),
+                    strings(version, "game_versions"),
+                    strings(version, "loaders"),
+                    jar == null ? null : string(jar, "filename"),
+                    jar == null ? null : string(jar, "url"),
+                    hashes == null ? null : string(hashes, "sha512")));
         }
-        UpdateInfo fresh = fetchUpdateInfo(plugin);
-        if (fresh != null && fresh.error == null) {
-            cachedResult = fresh;
-            cacheTimestamp = now;
-        }
-        return fresh;
+        return releases;
     }
 
+    /** The highest version number, which is not always the last one published. Null for an empty list. */
+    static Release newest(List<Release> releases) {
+        Release best = null;
+        for (Release r : releases) {
+            if (best == null || compareVersions(r.version(), best.version()) > 0) best = r;
+        }
+        return best;
+    }
+
+    private static JsonObject mainJar(JsonObject version) {
+        JsonObject first = null;
+        if (!version.has("files")) return null;
+        for (JsonElement el : version.getAsJsonArray("files")) {
+            JsonObject file = el.getAsJsonObject();
+            String name = string(file, "filename");
+            if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".jar")) continue;
+            if (file.has("primary") && file.get("primary").getAsBoolean()) return file;
+            if (first == null) first = file;
+        }
+        return first;
+    }
+
+    private static String string(JsonObject object, String key) {
+        JsonElement el = object.get(key);
+        return el == null || el.isJsonNull() ? null : el.getAsString();
+    }
+
+    private static Set<String> strings(JsonObject object, String key) {
+        Set<String> out = new HashSet<>();
+        JsonArray array = object.has(key) ? object.getAsJsonArray(key) : new JsonArray();
+        for (JsonElement el : array) out.add(el.getAsString());
+        return out;
+    }
+
+    // ── versions ─────────────────────────────────────────────────────────────────────────────
+
+    /** Compares number by number; {@code 2.2.0-beta} comes before {@code 2.2.0}. */
     static int compareVersions(String a, String b) {
-        int[] pa = parseVersionParts(stripV(a));
-        int[] pb = parseVersionParts(stripV(b));
-        int len = Math.max(pa.length, pb.length);
-        for (int i = 0; i < len; i++) {
-            int na = i < pa.length ? pa[i] : 0;
-            int nb = i < pb.length ? pb[i] : 0;
-            if (na != nb) return Integer.compare(na, nb);
+        String[] left = stripV(a).split("\\+", 2)[0].split("-", 2);
+        String[] right = stripV(b).split("\\+", 2)[0].split("-", 2);
+        String[] l = left[0].split("\\.");
+        String[] r = right[0].split("\\.");
+        for (int i = 0; i < Math.max(l.length, r.length); i++) {
+            int cmp = Integer.compare(number(l, i), number(r, i));
+            if (cmp != 0) return cmp;
         }
-        return 0;
+        return Integer.compare(right.length, left.length);
     }
 
-    private static int[] parseVersionParts(String v) {
-        if (v == null || v.isBlank()) return new int[0];
-        String[] raw = v.split("\\.", -1);
-        int[] parts = new int[raw.length];
-        for (int i = 0; i < raw.length; i++) {
-            Matcher m = Pattern.compile("^(\\d+)").matcher(raw[i]);
-            parts[i] = m.find() ? Integer.parseInt(m.group(1)) : 0;
-        }
-        return parts;
+    private static int number(String[] parts, int i) {
+        if (i >= parts.length) return 0;
+        Matcher m = LEADING_NUMBER.matcher(parts[i]);
+        return m.find() ? Integer.parseInt(m.group()) : 0;
     }
 
     private static String stripV(String v) {
-        return (v != null && v.startsWith("v")) ? v.substring(1) : (v != null ? v : "");
+        return v.startsWith("v") ? v.substring(1) : v;
     }
 
-    private static String stripLangPrefix(String plain) {
+    private static boolean isFolia() {
         try {
-            String prefixRaw = Lang.raw("prefix");
-            String prefixPlain = PlainTextComponentSerializer.plainText().serialize(TextUtil.colorize(prefixRaw));
-            if (plain.startsWith(prefixPlain))
-                return plain.substring(prefixPlain.length()).strip();
-        } catch (Throwable ignored) {
-        }
-        return plain;
-    }
-
-    private static UpdateInfo fetchUpdateInfo(Plugin plugin) {
-        UpdateInfo info = new UpdateInfo();
-        info.current = plugin.getPluginMeta().getVersion();
-        info.currentStartsWithV = info.current.startsWith("v");
-
-        UpdateInfo modrinthResult = tryFetch(info.current, MODRINTH_API, true);
-        if (modrinthResult != null && modrinthResult.error == null) {
-            Config.debug("UpdateChecker: Modrinth → latest=" + stripV(modrinthResult.latest));
-            return modrinthResult;
-        }
-        Config.debug("UpdateChecker: Modrinth unavailable - "
-                + (modrinthResult != null ? modrinthResult.error : "null result"));
-
-        String[] vercelCandidates = {
-            VERCEL_API_BASE + "/api/check-update", VERCEL_API_BASE + "/api/status", VERCEL_API_BASE + "/api/latest",
-        };
-        for (String url : vercelCandidates) {
-            UpdateInfo result = tryFetch(info.current, url, false);
-            if (result != null && result.error == null) {
-                Config.debug("UpdateChecker: Vercel → latest=" + stripV(result.latest) + " from " + url);
-                return result;
-            }
-        }
-
-        info.error = "could not reach Modrinth or Vercel API";
-        return info;
-    }
-
-    private static UpdateInfo tryFetch(String currentVersion, String url, boolean arrayResponse) {
-        UpdateInfo info = new UpdateInfo();
-        info.current = currentVersion;
-        info.currentStartsWithV = currentVersion.startsWith("v");
-        try {
-            HttpURLConnection conn = (HttpURLConnection) URI.create(url).toURL().openConnection();
-            conn.setRequestMethod("GET");
-            conn.setConnectTimeout(6_000);
-            conn.setReadTimeout(6_000);
-            conn.setRequestProperty("Accept", "application/json");
-            conn.setRequestProperty(
-                    "User-Agent", "FakePlayerPlugin-UpdateChecker/" + currentVersion + " (" + MODRINTH_PAGE + ")");
-
-            int code = conn.getResponseCode();
-            if (code != 200) {
-                info.error = "HTTP " + code + " from " + url;
-                return info;
-            }
-
-            StringBuilder sb = new StringBuilder();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line);
-            }
-            String body = sb.toString().trim();
-            if (body.isEmpty()) {
-                info.error = "empty response from " + url;
-                return info;
-            }
-
-            String latest;
-            String downloadUrl;
-
-            if (arrayResponse) {
-
-                com.google.gson.JsonObject chosen = pickLatestRelease(body);
-                if (chosen == null) {
-                    info.error = "no usable version in response from " + url;
-                    return info;
-                }
-                latest = chosen.get("version_number").getAsString();
-                downloadUrl = MODRINTH_PAGE;
-                com.google.gson.JsonObject file = pickPrimaryJar(chosen);
-                if (file != null) {
-                    downloadUrl = file.get("url").getAsString();
-                    info.fileName = file.has("filename") ? file.get("filename").getAsString() : null;
-                    info.fileSize = file.has("size") ? file.get("size").getAsLong() : 0L;
-                    if (file.has("hashes") && file.getAsJsonObject("hashes").has("sha512")) {
-                        info.sha512 =
-                                file.getAsJsonObject("hashes").get("sha512").getAsString();
-                    }
-                }
-            } else {
-
-                latest = extractVersion(body);
-                downloadUrl = extractDownloadUrl(body);
-            }
-
-            if (latest == null || latest.isBlank()) {
-                info.error = "no version found in response from " + url;
-                return info;
-            }
-
-            info.latest = latest;
-            info.latestStartsWithV = latest.startsWith("v");
-            info.downloadUrl = downloadUrl;
-            return info;
-
-        } catch (SocketTimeoutException e) {
-            info.error = "timeout connecting to " + url;
-        } catch (Exception e) {
-            info.error = e.getClass().getSimpleName() + ": " + e.getMessage() + " - " + url;
-        }
-        return info;
-    }
-
-    /** First "release" in the (newest-first) list; the newest entry if the list has no release. */
-    private static com.google.gson.JsonObject pickLatestRelease(String body) {
-        try {
-            com.google.gson.JsonArray arr =
-                    com.google.gson.JsonParser.parseString(body).getAsJsonArray();
-            com.google.gson.JsonObject first = null;
-            for (com.google.gson.JsonElement el : arr) {
-                if (!el.isJsonObject()) continue;
-                com.google.gson.JsonObject o = el.getAsJsonObject();
-                if (!o.has("version_number")) continue;
-                if (first == null) first = o;
-                if (o.has("version_type")
-                        && "release".equals(o.get("version_type").getAsString())) return o;
-            }
-            return first;
-        } catch (Exception e) {
-            return null;
+            Class.forName("io.papermc.paper.threadedregions.RegionizedServer");
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
         }
     }
 
-    private static com.google.gson.JsonObject pickPrimaryJar(com.google.gson.JsonObject version) {
-        if (!version.has("files")) return null;
-        com.google.gson.JsonObject firstJar = null;
-        for (com.google.gson.JsonElement el : version.getAsJsonArray("files")) {
-            if (!el.isJsonObject()) continue;
-            com.google.gson.JsonObject f = el.getAsJsonObject();
-            String name = f.has("filename") ? f.get("filename").getAsString() : "";
-            if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".jar") || !f.has("url")) continue;
-            if (f.has("primary") && f.get("primary").getAsBoolean()) return f;
-            if (firstJar == null) firstJar = f;
-        }
-        return firstJar;
-    }
-
-    private static String extractVersion(String body) {
-        for (String key : new String[] {
-            "remoteVersion", "remote_version", "version_number", "tag_name", "version", "latest", "name"
-        }) {
-            String val = extractJsonString(body, key);
-            if (val != null && VERSION_REGEX.matcher(val).find()) return val;
-        }
-        for (String wrapper : new String[] {"remote", "data"}) {
-            String nested = extractNestedObject(body, wrapper);
-            if (nested != null) {
-                for (String key : new String[] {"version", "version_number", "tag_name", "latest"}) {
-                    String val = extractJsonString(nested, key);
-                    if (val != null && VERSION_REGEX.matcher(val).find()) return val;
-                }
-            }
-        }
-        Matcher m = VERSION_REGEX.matcher(body);
-        return m.find() ? m.group() : null;
-    }
-
-    private static String extractDownloadUrl(String body) {
-        for (String key : new String[] {"downloadUrl", "download_url", "website"}) {
-            String val = extractJsonString(body, key);
-            if (val != null && !val.isBlank()) return val;
-        }
-        for (String wrapper : new String[] {"remote", "data"}) {
-            String nested = extractNestedObject(body, wrapper);
-            if (nested != null) {
-                for (String key : new String[] {"downloadUrl", "download_url", "website"}) {
-                    String val = extractJsonString(nested, key);
-                    if (val != null && !val.isBlank()) return val;
-                }
-            }
-        }
-        return null;
-    }
-
-    private static String extractJsonString(String body, String key) {
-        int idx = body.indexOf('"' + key + '"');
-        if (idx < 0) return null;
-        int colon = body.indexOf(':', idx + key.length() + 2);
-        if (colon < 0) return null;
-        int q1 = colon + 1;
-        while (q1 < body.length() && body.charAt(q1) != '"') {
-            char c = body.charAt(q1);
-            if (c == '{' || c == '[') return null;
-            q1++;
-        }
-        if (q1 >= body.length()) return null;
-        int q2 = body.indexOf('"', q1 + 1);
-        if (q2 < 0) return null;
-        return body.substring(q1 + 1, q2).trim();
-    }
-
-    private static String extractNestedObject(String body, String key) {
-        int idx = body.indexOf('"' + key + '"');
-        if (idx < 0) return null;
-        int start = body.indexOf('{', idx + key.length() + 2);
-        if (start < 0) return null;
-        int end = findMatchingBrace(body, start);
-        return end > start ? body.substring(start, end + 1) : null;
-    }
-
-    private static int findMatchingBrace(String s, int openIdx) {
-        int depth = 0;
-        for (int i = openIdx; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '{') depth++;
-            else if (c == '}') {
-                if (--depth == 0) return i;
-            }
-        }
-        return -1;
+    private static String describe(Exception e) {
+        String type = e.getClass().getSimpleName();
+        if (e.getMessage() == null) return type;
+        return e.getClass() == IOException.class ? e.getMessage() : type + ": " + e.getMessage();
     }
 }

@@ -73,6 +73,7 @@ server operators, and FPP will always respect it.
 - `fpp.setowner` - transfer bot ownership
 - `fpp.rename` - rename a bot's display name (owners/admins can also rename from the per-bot settings GUI)
 - `fpp.save` - force-save all active bots
+- `fpp.update` - check for and download plugin updates
 - `fpp.settings` - open the settings GUIs (global **and** per-bot)
 
 > **Per-bot GUI systems** - the per-bot settings GUI (general, PVE, pathfinding, skin, **auto-eat**,

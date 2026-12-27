@@ -8,7 +8,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
@@ -17,6 +16,8 @@ import me.bill.fakePlayerPlugin.FakePlayerPlugin;
 import me.bill.fakePlayerPlugin.api.event.FppBotTaskEvent;
 import me.bill.fakePlayerPlugin.api.impl.FppApiImpl;
 import me.bill.fakePlayerPlugin.config.Config;
+import me.bill.fakePlayerPlugin.fakeplayer.AttackPriority;
+import me.bill.fakePlayerPlugin.fakeplayer.AttackTargets;
 import me.bill.fakePlayerPlugin.fakeplayer.FakePlayer;
 import me.bill.fakePlayerPlugin.fakeplayer.FakePlayerManager;
 import me.bill.fakePlayerPlugin.fakeplayer.PveController;
@@ -34,6 +35,8 @@ import me.bill.fakePlayerPlugin.util.BotAccess;
  *   /fpp attack Bot                    guard: attack hostile mobs that come in reach (holds position)
  *   /fpp attack Bot --chase            hunt: walk to hostile mobs in range, return afterwards
  *   /fpp attack Bot --mobs zombie,skeleton --range 12 --priority lowest-health
+ *   /fpp attack Bot --mobs hostile,armor_stand   groups and types mix; stands are only hit when named
+ *   /fpp attack Bot --ignore creeper,enderman    never fight these
  *   /fpp attack --all --any            every bot, any non-player mob
  *   /fpp attack Bot --once             one landed hit, then stop
  *   /fpp attack Bot --status | --stop  /  /fpp attack --stop
@@ -41,7 +44,8 @@ import me.bill.fakePlayerPlugin.util.BotAccess;
  */
 public final class AttackCommand implements FppCommand {
 
-    private static final double MAX_RANGE = 48.0;
+    /** Same limit as the settings GUI. */
+    private static final double MAX_RANGE = 64.0;
 
     private final FakePlayerPlugin plugin;
     private final FakePlayerManager manager;
@@ -60,8 +64,9 @@ public final class AttackCommand implements FppCommand {
 
     @Override
     public String getUsage() {
-        return "<bot|--all> [--stand|--chase] [--hostile|--any|--mobs <types>] [--range <n>]"
-                + " [--priority nearest|lowest-health] [--once]  |  <bot> --status  |  <bot|--all> --stop";
+        return "<bot|--all> [--stand|--chase] [--hostile|--any|--mobs <types>] [--ignore <types>]"
+                + " [--range <n>] [--priority " + String.join("|", AttackPriority.ids()) + "] [--once]"
+                + "  |  <bot|--all> --status  |  <bot|--all> --stop";
     }
 
     @Override
@@ -89,7 +94,7 @@ public final class AttackCommand implements FppCommand {
         }
 
         if (args.length == 1 && args[0].equalsIgnoreCase("--stop")) {
-            stopAll();
+            stopAll(sender);
             sender.sendMessage(Lang.get("attack-stopped-all"));
             return true;
         }
@@ -100,7 +105,7 @@ public final class AttackCommand implements FppCommand {
 
         if (target.equalsIgnoreCase("--all")) {
             if (o.stop) {
-                stopAll();
+                stopAll(sender);
                 sender.sendMessage(Lang.get("attack-stopped-all"));
                 return true;
             }
@@ -109,9 +114,11 @@ public final class AttackCommand implements FppCommand {
                 if (!canControl(sender, fp)) continue;
                 Player bot = fp.getPlayer();
                 if (bot == null || !bot.isOnline()) continue;
-                apply(fp, o);
+                if (o.status) sendStatus(sender, fp);
+                else apply(fp, o);
                 count++;
             }
+            if (o.status && count > 0) return true;
             sender.sendMessage(
                     count == 0
                             ? Lang.get("attack-no-bots")
@@ -177,6 +184,9 @@ public final class AttackCommand implements FppCommand {
         Set<String> mobs;
 
         @Nullable
+        Set<String> ignored;
+
+        @Nullable
         Double range;
 
         @Nullable
@@ -194,23 +204,20 @@ public final class AttackCommand implements FppCommand {
                 case "--stand", "--guard" -> o.chase = false;
                 case "--chase", "--hunt", "--move" -> o.chase = true;
                 case "--hostile" -> o.mobs = new LinkedHashSet<>();
-                case "--any", "--all-mobs" -> o.mobs = new LinkedHashSet<>(List.of(PveController.ANY_MOB));
+                case "--any", "--all-mobs" -> o.mobs = new LinkedHashSet<>(List.of(AttackTargets.ANY));
                 case "--mobs", "--mob" -> {
-                    if (i + 1 >= args.length) {
-                        sender.sendMessage(Lang.get("attack-usage"));
-                        return null;
+                    o.mobs = parseTypes(sender, args, ++i, true);
+                    if (o.mobs == null) return null;
+                }
+                case "--ignore", "--except" -> {
+                    // "none" clears the list
+                    if (i + 1 < args.length && args[i + 1].equalsIgnoreCase("none")) {
+                        i++;
+                        o.ignored = Set.of();
+                    } else {
+                        o.ignored = parseTypes(sender, args, ++i, false);
+                        if (o.ignored == null) return null;
                     }
-                    Set<String> types = new LinkedHashSet<>();
-                    for (String raw : args[++i].split(",")) {
-                        String name = raw.trim().toUpperCase(Locale.ROOT);
-                        if (name.isEmpty()) continue;
-                        if (!name.equals(PveController.ANY_MOB) && !isMobType(name)) {
-                            sender.sendMessage(Lang.get("attack-unknown-mob", "type", raw.trim()));
-                            return null;
-                        }
-                        types.add(name);
-                    }
-                    o.mobs = types;
                 }
                 case "--range" -> {
                     if (i + 1 >= args.length) {
@@ -231,12 +238,12 @@ public final class AttackCommand implements FppCommand {
                         sender.sendMessage(Lang.get("attack-usage"));
                         return null;
                     }
-                    String p = args[++i].toLowerCase(Locale.ROOT);
-                    if (!p.equals("nearest") && !p.equals("lowest-health")) {
+                    AttackPriority p = AttackPriority.byId(args[++i]);
+                    if (p == null) {
                         sender.sendMessage(Lang.get("attack-usage"));
                         return null;
                     }
-                    o.priority = p;
+                    o.priority = p.id();
                 }
                 default -> {
                     sender.sendMessage(Lang.get("attack-usage"));
@@ -247,18 +254,36 @@ public final class AttackCommand implements FppCommand {
         return o;
     }
 
-    private static boolean isMobType(String name) {
-        try {
-            EntityType type = EntityType.valueOf(name);
-            return type.isAlive() && type != EntityType.PLAYER && type != EntityType.ARMOR_STAND;
-        } catch (IllegalArgumentException e) {
-            return false;
+    /** Reads the comma-separated type list at {@code index}; null (after telling the sender) if invalid. */
+    private static @Nullable Set<String> parseTypes(CommandSender sender, String[] args, int index, boolean groups) {
+        Set<String> types = new LinkedHashSet<>();
+        if (index < args.length) {
+            for (String raw : args[index].split(",")) {
+                if (raw.isBlank()) continue;
+                String type = groups ? AttackTargets.parse(raw) : AttackTargets.parseType(raw);
+                if (type == null) {
+                    sender.sendMessage(Lang.get("attack-unknown-mob", "type", raw.trim()));
+                    return null;
+                }
+                types.add(type);
+            }
         }
+        if (types.isEmpty()) {
+            sender.sendMessage(Lang.get("attack-usage"));
+            return null;
+        }
+        return types;
     }
 
     /** Writes the options onto the bot's persistent PVE settings and (re)starts its combat task. */
     private void apply(FakePlayer fp, Options o) {
-        if (o.mobs != null) fp.setPveMobTypes(o.mobs);
+        if (o.mobs != null || o.ignored != null) {
+            // Either half can be changed on its own; the other keeps its value.
+            Set<String> current = fp.getPveMobTypes();
+            fp.setPveMobTypes(AttackTargets.of(
+                    o.mobs != null ? o.mobs : AttackTargets.wanted(current),
+                    o.ignored != null ? o.ignored : AttackTargets.ignored(current)));
+        }
         if (o.range != null) fp.setPveRange(o.range);
         if (o.priority != null) fp.setPvePriority(o.priority);
 
@@ -270,10 +295,9 @@ public final class AttackCommand implements FppCommand {
 
         FppApiImpl.fireTaskEvent(fp, "attack", FppBotTaskEvent.Action.START);
         PveController pve = plugin.getPveController();
-        if (pve != null) {
-            if (o.once) pve.attackOnce(fp);
-            else pve.refresh(fp);
-        }
+        if (pve != null) pve.deploy(fp, o.once);
+        // A single hit is not a duty to resume after a restart.
+        if (!o.once) manager.persistBotSettings(fp);
     }
 
     private void sendStatus(CommandSender sender, FakePlayer fp) {
@@ -294,14 +318,15 @@ public final class AttackCommand implements FppCommand {
                 "targets",
                 describeTargets(fp),
                 "target",
-                t != null ? t.getType().name().toLowerCase(Locale.ROOT) : "none"));
+                t != null ? t.getType().name().toLowerCase(Locale.ROOT) : "none",
+                "priority",
+                AttackPriority.fromStored(fp.getPvePriority()).id(),
+                "hits",
+                String.valueOf(pve != null ? pve.hits(fp.getUuid()) : 0)));
     }
 
     private static String describeTargets(FakePlayer fp) {
-        Set<String> types = fp.getPveMobTypes();
-        if (types.isEmpty()) return "hostile";
-        if (types.contains(PveController.ANY_MOB)) return "any mob";
-        return String.join(", ", types).toLowerCase(Locale.ROOT);
+        return AttackTargets.describe(fp.getPveMobTypes());
     }
 
     private static String trim(double d) {
@@ -317,12 +342,16 @@ public final class AttackCommand implements FppCommand {
         fp.setPveSmartAttackMode(FakePlayer.PveSmartAttackMode.OFF);
         PveController pve = plugin.getPveController();
         if (pve != null) pve.refresh(fp);
-        if (wasOn) FppApiImpl.fireTaskEvent(fp, "attack", FppBotTaskEvent.Action.STOP);
+        if (wasOn) {
+            manager.persistBotSettings(fp);
+            FppApiImpl.fireTaskEvent(fp, "attack", FppBotTaskEvent.Action.STOP);
+        }
     }
 
-    public void stopAll() {
+    /** Stops every fighting bot the sender may control. */
+    private void stopAll(CommandSender sender) {
         for (FakePlayer fp : new ArrayList<>(manager.getActivePlayers())) {
-            if (fp.isPveEnabled()) stopAttacking(fp.getUuid());
+            if (fp.isPveEnabled() && canControl(sender, fp)) stopAttacking(fp.getUuid());
         }
     }
 
@@ -349,7 +378,7 @@ public final class AttackCommand implements FppCommand {
         String prev = args[args.length - 2].toLowerCase(Locale.ROOT);
         String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
         switch (prev) {
-            case "--mobs", "--mob" -> {
+            case "--mobs", "--mob", "--ignore", "--except" -> {
                 String head = "";
                 String tail = prefix;
                 int comma = prefix.lastIndexOf(',');
@@ -357,16 +386,17 @@ public final class AttackCommand implements FppCommand {
                     head = prefix.substring(0, comma + 1);
                     tail = prefix.substring(comma + 1);
                 }
-                for (EntityType t : EntityType.values()) {
-                    if (!t.isAlive() || t == EntityType.PLAYER || t == EntityType.ARMOR_STAND) continue;
-                    String n = t.name().toLowerCase(Locale.ROOT);
+                List<String> names = new ArrayList<>(
+                        prev.startsWith("--mob") ? List.of("hostile", "animals", "all") : List.of("none"));
+                names.addAll(AttackTargets.typeNames());
+                for (String n : names) {
                     if (n.startsWith(tail)) out.add(head + n);
                     if (out.size() >= 40) break;
                 }
                 return out;
             }
             case "--priority" -> {
-                for (String s : List.of("nearest", "lowest-health")) if (s.startsWith(prefix)) out.add(s);
+                for (String s : AttackPriority.ids()) if (s.startsWith(prefix)) out.add(s);
                 return out;
             }
             case "--range" -> {
@@ -383,6 +413,7 @@ public final class AttackCommand implements FppCommand {
                 "--hostile",
                 "--any",
                 "--mobs",
+                "--ignore",
                 "--range",
                 "--priority",
                 "--once",

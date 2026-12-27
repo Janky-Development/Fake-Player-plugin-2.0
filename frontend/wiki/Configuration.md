@@ -79,9 +79,14 @@ Seconds between `/fpp spawn` uses. `0` = disabled.
 
 ### `update-checker`
 - `enabled: true` - check Modrinth (`fake-player-plugin-fpp`) for a newer release
-- `auto-update: true` - download it to `plugins/update/` under this jar's file name, verify Modrinth's
-  SHA-512, and let the server install it on the next restart. Nothing is replaced while running.
-  Set `false` to only be notified
+- `check-interval-hours: 6` - how often to check while the server is running; `0` checks only at startup
+- `auto-update: true` - download it to `plugins/update/`, verify Modrinth's SHA-512, and let the server
+  install it on the next restart. Nothing is replaced while running. Set `false` to only be notified and
+  download with `/fpp update install`
+
+Only full releases that list your Minecraft version on Modrinth are installed. If a newer one does not
+support your version yet, FPP says so in the console and stays on the current one. A jar with the version
+in its name gets the new release's name; a name of your own such as `fpp.jar` is kept.
 
 ### `metrics`
 - `enabled: true` - anonymous FastStats usage statistics
@@ -226,12 +231,14 @@ setting** - a bot only reports a render distance (and other options) the way a r
 - `presets:` - named action strings used as `--preset guard` / `preset guard`
 
 ### `attack-mob`
-- `default-range: 8.0`, `default-priority: nearest` - defaults for new PVE bots
+- `default-range: 8.0`, `default-priority: nearest` - defaults for new PVE bots (priorities: `nearest`, `lowest-health`, `highest-health`, `threat`)
 - `default-mode: stand` - mode of a bare `/fpp attack <bot>` (`stand` holds position, `chase` hunts)
 - `auto-weapon: true` - equip the best melee weapon (by attack damage × speed) when a fight starts
 - `criticals: false` - jump and strike while falling for critical hits
 - `line-of-sight: true` - a standing bot only wakes for targets it can see
 - `return-to-post: true`, `return-delay-ticks: 60` - chase mode walks back to its start after the fight
+- `chase-leash: 0` - how many blocks from its post a chasing bot may go after a target (`0` = no limit)
+- `protect-armor-stands: true` - space out hits on armor stands so they never break; creative-mode bots do not hit them at all
 - `scan-interval-ticks: 5`, `spare-friendlies: true` - target scan rate; skip tamed pets/villagers unless named
 
 ### `bot-client`

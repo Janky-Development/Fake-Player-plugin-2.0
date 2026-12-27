@@ -106,6 +106,8 @@ public final class Perm {
 
     public static final String RELOAD = "fpp.reload";
 
+    public static final String UPDATE = "fpp.update";
+
     public static final String SETTINGS = "fpp.settings";
 
     public static final String CHECK = "fpp.check";

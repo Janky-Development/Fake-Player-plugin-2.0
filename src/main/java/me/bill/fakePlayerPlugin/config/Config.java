@@ -225,6 +225,11 @@ public final class Config {
         return cfg.getBoolean("update-checker.auto-update", true);
     }
 
+    /** Hours between update checks; 0 checks only when the server starts. */
+    public static int updateCheckerIntervalHours() {
+        return Math.max(0, cfg.getInt("update-checker.check-interval-hours", 6));
+    }
+
     public static boolean updateCheckerEnabled() {
         return cfg.getBoolean("update-checker.enabled", true);
     }
@@ -968,7 +973,6 @@ public final class Config {
         return cfg.getString("attack-mob.default-priority", "nearest");
     }
 
-    /** Mode applied by a bare {@code /fpp attack <bot>}: {@code stand} (hold position) or {@code chase}. */
     // ── /fpp clear ───────────────────────────────────────────────────────────────
 
     /** Largest region (in blocks) one clear job may cover. */
@@ -1045,6 +1049,7 @@ public final class Config {
         return out;
     }
 
+    /** Mode applied by a bare {@code /fpp attack <bot>}: {@code stand} (hold position) or {@code chase}. */
     public static boolean attackDefaultChase() {
         return cfg.getString("attack-mob.default-mode", "stand").equalsIgnoreCase("chase");
     }
@@ -1075,6 +1080,16 @@ public final class Config {
 
     public static int attackScanIntervalTicks() {
         return Math.max(1, cfg.getInt("attack-mob.scan-interval-ticks", 5));
+    }
+
+    /** Space out hits on an armor stand so it is never broken (vanilla breaks one hit twice in 5 ticks). */
+    public static boolean attackProtectArmorStands() {
+        return cfg.getBoolean("attack-mob.protect-armor-stands", true);
+    }
+
+    /** Chase mode: how far from its post a bot may go after a target, in blocks. 0 = no limit. */
+    public static double attackChaseLeash() {
+        return Math.max(0.0, cfg.getDouble("attack-mob.chase-leash", 0.0));
     }
 
     /** Never engage tamed pets, villagers, or other peaceful non-listed mobs unless named explicitly. */

@@ -47,9 +47,11 @@ as `[Bot] - name` if an admin enables it), are never counted as players, always 
 
 ---
 
-## Latest Version: v2.1.9
+## Latest Version: v2.1.10
 
 **Highlights:**
+- 🛡️ **Attack rework** - armor stands as targets, `--ignore`, mob groups, two new priorities and smarter
+  target switching
 - ❄️ **Minecraft 26.4 support** - `26.1.x`–`26.4.x` are accepted; bots steer clear of icicles and
   brittle ice, and the Frostbite can be picked as a PVE target
 - 🖱️ **Client-authentic actions** - left/right-click are a port of the 26.3 client's own click logic: real
@@ -76,7 +78,7 @@ as `[Bot] - name` if an admin enables it), are never counted as players, always 
 - 🏷️ **Honest bots** - tab list off by default (`[Bot] - name` when on), no fake ping, real-player-only counts
 - 🪪 **Three-row name tag** with vanilla-style plates
 - 🚤 **Auto mount** - boats/minecarts pick bots up; bots re-spawn in their vehicle like a returning player
-- ⬆️ **Auto update** from Modrinth on restart (SHA-512 verified)
+- ⬆️ **Auto update** from Modrinth on restart (SHA-512 verified), or on demand with `/fpp update`
 
 ---
 

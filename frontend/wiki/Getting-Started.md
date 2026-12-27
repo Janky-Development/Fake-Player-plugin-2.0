@@ -42,9 +42,22 @@ Requires JDK 21+ and the Gradle wrapper.
 ./gradlew clean shadowJar
 ```
 
-- Output: `build/libs/fake-player-plugin-<version>-all.jar`
-- The runnable plugin task is `shadowJar`; plain `jar` is not the final server plugin.
+- Output: `build/libs/fake-player-plugin-<version>.jar`
+- The runnable plugin task is `shadowJar`; the `-plain.jar` is not the final server plugin.
 - Every build gets a fresh **build ID** (`D<yyMMdd>-<HHmmss UTC>-<hex>`), stamped into the jar as `fpp-build.properties`. It is shown in the startup/shutdown banners, the credit head in every menu, `%fpp_build%`, performance reports and backups, so you can always tell two jars with the same version apart.
+
+### Publishing to Modrinth
+
+Set `MODRINTH_TOKEN` to a Modrinth access token that can create versions, then run:
+
+```bash
+./gradlew modrinth
+```
+
+This uploads the jar with this version's changelog and every supported Minecraft version (1.21 to 1.21.11 and
+26.1 to 26.4.1). The Modrinth website only detects 1.21.x by itself, because it reads `api-version` from
+`plugin.yml`. When a new Minecraft version is supported, add it to `supportedMinecraft` in `build.gradle.kts`.
+Add `-PmodrinthDebug` to see what would be sent without uploading.
 
 The build depends on the **paperweight** Paper dev bundle (`26.4.build.67-alpha`). Gradle downloads this automatically via the Paperweight plugin.
 

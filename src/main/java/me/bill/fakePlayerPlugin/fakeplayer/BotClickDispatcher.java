@@ -13,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerGamePacketListener;
-import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -300,49 +299,34 @@ public final class BotClickDispatcher {
     // ── teleport confirmation ───────────────────────────────────────────────────────────────────
 
     private static volatile java.lang.reflect.Field awaitingPosField;
-    private static volatile java.lang.reflect.Field awaitingTeleportIdField;
-    private static volatile boolean teleportFieldsProbed;
+    private static volatile boolean teleportFieldProbed;
 
     /**
-     * Confirms any pending server→client teleport exactly like a real client: dispatches a
-     * {@code ServerboundAcceptTeleportationPacket} with the pending id, which snaps the player to the
-     * awaited position and clears {@code awaitingPositionFromClient} (the gate that otherwise blocks
-     * every {@code handleUseItemOn} interaction).
+     * Confirms any pending server→client teleport, which otherwise blocks every interaction
+     * ({@code awaitingPositionFromClient}). The server moves the player when it issues the teleport, so a
+     * bot is already there and only the pending state has to be cleared.
+     *
+     * <p>Deliberately not done with an accept-teleport packet: a client answers at once, but this runs on
+     * the bot's next click, and the packet handler moves the player back to where the teleport was issued.
+     * A bot that had walked on would be pulled back by its own attack.
      */
     private static void ensureTeleportAccepted(ServerPlayer nms) {
         try {
-            if (!teleportFieldsProbed) {
+            if (!teleportFieldProbed) {
                 synchronized (BotClickDispatcher.class) {
-                    if (!teleportFieldsProbed) {
-                        Class<?> listener = net.minecraft.server.network.ServerGamePacketListenerImpl.class;
-                        awaitingPosField = findDeclaredField(listener, "awaitingPositionFromClient");
-                        awaitingTeleportIdField = findDeclaredField(listener, "awaitingTeleport");
-                        teleportFieldsProbed = true;
+                    if (!teleportFieldProbed) {
+                        awaitingPosField = findDeclaredField(
+                                net.minecraft.server.network.ServerGamePacketListenerImpl.class,
+                                "awaitingPositionFromClient");
+                        teleportFieldProbed = true;
                     }
                 }
             }
-            if (awaitingPosField == null || awaitingTeleportIdField == null) return;
-            if (awaitingPosField.get(nms.connection) == null) return;
-            int pendingId = awaitingTeleportIdField.getInt(nms.connection);
-            // 1.21.x has ctor(int id); 26.3 added the position/rotation: ctor(int, double x3, float x2).
-            ServerboundAcceptTeleportationPacket packet = null;
-            for (var ctor : ServerboundAcceptTeleportationPacket.class.getConstructors()) {
-                Class<?>[] params = ctor.getParameterTypes();
-                if (params.length == 6 && params[0] == int.class) {
-                    Vec3 awaited = (Vec3) awaitingPosField.get(nms.connection);
-                    packet = (ServerboundAcceptTeleportationPacket) ctor.newInstance(
-                            pendingId, awaited.x, awaited.y, awaited.z, nms.getYRot(), nms.getXRot());
-                    break;
-                }
-                if (params.length == 1 && params[0] == int.class) {
-                    packet = (ServerboundAcceptTeleportationPacket) ctor.newInstance(pendingId);
-                    break;
-                }
-            }
-            if (packet == null) return;
-            packet.handle(nms.connection);
-            Config.debugNms("BotClickDispatcher: confirmed pending teleport id=" + pendingId + " for "
-                    + nms.getScoreboardName());
+            if (awaitingPosField == null || awaitingPosField.get(nms.connection) == null) return;
+            awaitingPosField.set(nms.connection, null);
+            nms.connection.resetPosition(); // movement checks start from where the bot is now
+            nms.hasChangedDimension();
+            Config.debugNms("BotClickDispatcher: confirmed pending teleport for " + nms.getScoreboardName());
         } catch (Throwable t) {
             Config.debugNms("BotClickDispatcher.ensureTeleportAccepted failed: " + t.getMessage());
         }
@@ -374,9 +358,8 @@ public final class BotClickDispatcher {
             }
             // Every teleport/rotation done through the connection (bot spawn, /fpp tp, action locks,
             // CraftPlayer#setRotation) arms awaitingPositionFromClient, and handleUseItemOn refuses ALL
-            // block interactions until the client confirms with an accept-teleport packet. A real
-            // client confirms instantly; the bot must do the same or every lever/bone-meal/placement
-            // silently no-ops forever.
+            // block interactions until the client confirms it. A real client does so instantly; without it
+            // every lever/bone-meal/placement silently no-ops forever.
             ensureTeleportAccepted(nms);
             nms.resetLastActionTime();
             packet.handle(nms.connection);

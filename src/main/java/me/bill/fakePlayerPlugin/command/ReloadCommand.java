@@ -201,9 +201,10 @@ public class ReloadCommand implements FppCommand {
             sendStep(sender, "Config validation passed  (0 issues)");
         }
 
-        UpdateChecker.invalidateCache();
-        UpdateChecker.check(plugin);
-        sendStep(sender, "Update check triggered  (async)");
+        if (Config.updateCheckerEnabled()) {
+            UpdateChecker.check(plugin, sender, false);
+            sendStep(sender, "Update check triggered  (async)");
+        }
     }
 
     private void sendStep(CommandSender sender, String message) {

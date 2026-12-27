@@ -682,6 +682,12 @@ public class FakePlayerManager {
         wasOnGround.add(uuid);
     }
 
+    /** Forgets the fall distance counted so far, for a bot that is known to stand on the ground. */
+    void clearFallTracking(UUID uuid) {
+        trackedFallDistance.remove(uuid);
+        lastFallY.remove(uuid);
+    }
+
     private void addTrackedFallDistance(UUID uuid, double delta, double bukkitFallDistance) {
         if (delta <= 0.0) return;
         double distance = trackedFallDistance.getOrDefault(uuid, 0.0) + delta;

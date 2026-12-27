@@ -105,6 +105,11 @@ its post afterwards. Narrow it with `--mobs zombie,skeleton`, `--priority lowest
 page and persist across restarts. Hits are real client attacks (crosshair pick, full attack charge, best
 weapon auto-equipped), so damage, cooldowns and enchantments are the server's own.
 
+### Q: Can a bot attack armor stands?
+**A:** Yes, if you name them: `/fpp attack <bot> --mobs armor_stand`. Combine it with mobs as in
+`--mobs hostile,armor_stand`. The stand is not broken unless you set
+`attack-mob.protect-armor-stands: false` in `config.yml`.
+
 ### Q: Can I make bots pathfind to coordinates or follow players?
 **A:** Yes - `/fpp move <bot> --to <bot|player>` follows a target live, and
 `/fpp move <bot> --coords <x> <y> <z> [world]` walks to a fixed point. Both are backed by the
