@@ -30,6 +30,7 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -204,6 +205,11 @@ public final class FakeServerGamePacketListenerImpl extends ServerGamePacketList
             applyKnockback(motionPacket);
         }
         notifyListener(packet);
+    }
+
+    @Override
+    public void handleMovePlayer(ServerboundMovePlayerPacket packet) {
+        // Fake players have no client; their movement is simulated server-side.
     }
 
     private void applyKnockback(ClientboundSetEntityMotionPacket packet) {
